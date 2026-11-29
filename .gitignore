@@ -1,0 +1,25 @@
+# Dependencias
+node_modules/
+
+# Variables de entorno y secretos locales
+.env
+.env.local
+.env.*.local
+
+# Base de datos local SQLite
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Despliegue y compilados
+.vercel/
+dist/
+build/
+desktop/dist/
+
+# Logs y archivos temporales del sistema
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

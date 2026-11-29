@@ -1,0 +1,2699 @@
+﻿<!DOCTYPE html>
+<html lang="es" class="h-full bg-slate-50">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Gestión e Inventario de Bienes Nacionales</title>
+
+  <!-- PWA Manifest & Acceso Móvil Limpio Standalone (Sin barra de URL visible) -->
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#EA580C">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Bienes Nacionales">
+  <meta name="application-name" content="Bienes Nacionales">
+  <meta name="msapplication-TileColor" content="#EA580C">
+  <meta name="format-detection" content="telephone=no">
+  <!-- Favicon e Íconos Oficiales de la Aplicación -->
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="icon" type="image/png" sizes="192x192" href="/img/icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/img/icon-512.png">
+  <link rel="apple-touch-icon" href="/img/icon-192.png">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: {
+              DEFAULT: '#F97316',
+              dark: '#EA580C',
+              light: '#FFEDD5',
+              50: '#FFF7ED',
+              100: '#FFEDD5',
+              500: '#F97316',
+              600: '#EA580C'
+            },
+            accent: {
+              DEFAULT: '#8B5CF6',
+              dark: '#7C3AED',
+              light: '#EDE9FE',
+              pastel: '#F5F3FF',
+              50: '#F5F3FF',
+              100: '#EDE9FE',
+              500: '#8B5CF6',
+              600: '#7C3AED'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Iconografía FontAwesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <!-- Librería Lector de Códigos de Barras (html5-qrcode como respaldo junto a BarcodeDetector nativo) -->
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
+  <!-- Estilos Personalizados y Animaciones -->
+  <link rel="stylesheet" href="/styles.css?v=2.7">
+</head>
+<body class="h-full flex flex-col font-sans text-slate-800 antialiased selection:bg-orange-100 selection:text-orange-900">
+
+  <!-- ==============================================================================
+       1. PANTALLA DE CARGA INICIAL (SPLASH SCREEN)
+       NOTA: Para cambiar el logo institucional, reemplace el archivo en /public/img/logo.png
+       ============================================================================== -->
+  <div id="splash-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white">
+    <div class="flex flex-col items-center animate-pulse">
+      <img src="/img/logo.png" alt="Logo Bienes Nacionales" onerror="this.src='/img/default-avatar.svg'" class="w-28 h-28 object-contain mb-4 drop-shadow-md">
+      <h1 class="text-xl font-bold tracking-tight text-slate-900">Bienes Muebles Nacionales</h1>
+      <p class="text-xs text-orange-600 font-semibold tracking-wider uppercase mt-1">Sistema de Control e Inventario</p>
+    </div>
+  </div>
+  <!-- Temporizador de seguridad fail-safe para garantizar desmontaje del splash en cualquier circunstancia -->
+  <script>
+    setTimeout(function() {
+      var s = document.getElementById('splash-screen');
+      if (s && !s.classList.contains('fade-out')) {
+        s.classList.add('fade-out');
+        setTimeout(function() { if (s) s.style.display = 'none'; }, 450);
+      }
+    }, 2000);
+  </script>
+
+  <!-- ==============================================================================
+       2. MODAL DE AVISO SIN CONEXIÓN (ONLINE-FIRST ESTRICTO)
+       ============================================================================== -->
+  <div id="modal-offline" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl border border-slate-100">
+      <div class="w-14 h-14 mx-auto mb-4 bg-orange-100 rounded-full flex items-center justify-center text-orange-600 text-2xl">
+        <i class="fa-solid fa-wifi-slash"></i>
+      </div>
+      <h3 class="text-base font-bold text-slate-900">Conexión a Internet Requerida</h3>
+      <p class="text-xs text-slate-600 mt-2 leading-relaxed">
+        La aplicación necesita conexión a internet para operar y consultar la base de datos central. Por favor, conéctese a una red disponible.
+      </p>
+      <button onclick="cerrarModalOffline()" class="mt-5 w-full py-2.5 px-4 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl shadow-md transition">
+        Aceptar
+      </button>
+    </div>
+  </div>
+
+  <!-- ==============================================================================
+       3. MODALES ESTÉTICOS DEL SISTEMA (ÉXITO, ERROR Y CONFIRMACIÓN)
+       Sustituyen completamente cualquier alert() o confirm() nativo
+       ============================================================================== -->
+  <!-- MODAL: ÉXITO (Nivel 3 - Máxima Prioridad z-[80]) -->
+  <div id="modal-alerta-exito" class="fixed inset-0 z-[80] hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl border border-emerald-100 animate-in fade-in zoom-in-95">
+      <div class="w-14 h-14 mx-auto mb-3 bg-emerald-100 rounded-full flex items-center justify-center text-emerald-600 text-2xl shadow-inner">
+        <i class="fa-solid fa-circle-check"></i>
+      </div>
+      <h3 id="exito-titulo" class="text-base font-bold text-slate-900">Operación Exitosa</h3>
+      <p id="exito-mensaje" class="text-xs text-slate-600 mt-2 leading-relaxed">Los datos han sido guardados correctamente.</p>
+      <button onclick="cerrarAlertaExito()" class="mt-5 w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-md transition">
+        Aceptar
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: ERROR / ADVERTENCIA (Nivel 3 - Máxima Prioridad z-[80]) -->
+  <div id="modal-alerta-error" class="fixed inset-0 z-[80] hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl border border-red-100 animate-in fade-in zoom-in-95">
+      <div class="w-14 h-14 mx-auto mb-3 bg-red-100 rounded-full flex items-center justify-center text-red-600 text-2xl shadow-inner">
+        <i class="fa-solid fa-circle-exclamation"></i>
+      </div>
+      <h3 id="error-titulo" class="text-base font-bold text-slate-900">Ha ocurrido un error</h3>
+      <p id="error-mensaje" class="text-xs text-slate-600 mt-2 leading-relaxed">No se pudo procesar la solicitud.</p>
+      <button onclick="cerrarAlertaError()" class="mt-5 w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-md transition">
+        Entendido
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRMACIÓN ESTÉTICA (Nivel 3 - Máxima Prioridad z-[80]) -->
+  <div id="modal-confirmacion" class="fixed inset-0 z-[80] hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl border border-orange-100 animate-in fade-in zoom-in-95">
+      <div class="w-14 h-14 mx-auto mb-3 bg-orange-100 rounded-full flex items-center justify-center text-orange-600 text-2xl shadow-inner">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+      </div>
+      <h3 id="confirm-titulo" class="text-base font-bold text-slate-900">¿Desea Continuar?</h3>
+      <p id="confirm-mensaje" class="text-xs text-slate-600 mt-2 leading-relaxed">Esta acción requiere confirmación.</p>
+      <div class="mt-5 flex gap-2">
+        <button onclick="cerrarConfirmacion(false)" class="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition">
+          Cancelar
+        </button>
+        <button id="btn-confirm-accion" onclick="cerrarConfirmacion(true)" class="flex-1 py-2.5 px-4 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl shadow-md transition">
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: FIN DE JORNADA (8 HORAS) -->
+  <div id="modal-jornada" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 text-center shadow-2xl border border-purple-100">
+      <div class="w-14 h-14 mx-auto mb-4 bg-purple-100 rounded-full flex items-center justify-center text-purple-600 text-2xl">
+        <i class="fa-solid fa-business-time"></i>
+      </div>
+      <h3 class="text-base font-bold text-slate-900">Jornada Laboral Cumplida</h3>
+      <p class="text-xs text-slate-600 mt-2 leading-relaxed">
+        Ha completado sus <strong class="text-orange-600">8 horas continuas</strong> de jornada laboral. Por favor, tome un descanso. Su sesión ha sido cerrada por seguridad y podrá ingresar nuevamente cuando lo requiera.
+      </p>
+      <button onclick="confirmarFinJornada()" class="mt-6 w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-md transition">
+        Entendido / Salir
+      </button>
+    </div>
+  </div>
+
+  <!-- ==============================================================================
+       4. PANTALLA DE INICIO DE SESIÓN (LOGIN)
+       ============================================================================== -->
+  <div id="view-login" class="flex-1 flex flex-col justify-center items-center p-3 sm:p-4 min-h-screen bg-gradient-to-b from-orange-50/50 via-white to-purple-50/30 overflow-x-hidden">
+    <div class="w-full max-w-sm sm:max-w-md bg-white rounded-3xl shadow-xl shadow-orange-950/5 p-5 sm:p-8 border border-slate-100 mx-auto">
+      
+      <div class="text-center mb-6">
+        <img src="/img/logo.png" alt="Logo" onerror="this.src='/img/default-avatar.svg'" class="w-16 h-16 sm:w-20 sm:h-20 mx-auto object-contain mb-3 drop-shadow">
+        <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Acceso Institucional</h2>
+        <p class="text-xs text-slate-500 mt-1">Gestión de Bienes Muebles Nacionales</p>
+      </div>
+
+      <!-- Selector Visible de Rol: 'Trabajador' vs 'Administrador' (Grid 50/50 perfectamente encuadrado) -->
+      <div class="bg-slate-100 p-1.5 rounded-2xl grid grid-cols-2 gap-1.5 mb-6 w-full">
+        <button id="btn-tab-trabajador" onclick="seleccionarTabLogin('trabajador')" class="w-full py-2.5 px-2 text-xs sm:text-sm font-bold rounded-xl transition duration-150 bg-white text-orange-600 shadow-sm flex items-center justify-center gap-1.5 truncate">
+          <i class="fa-solid fa-user-gear flex-shrink-0"></i> <span class="truncate">Trabajador</span>
+        </button>
+        <button id="btn-tab-admin" onclick="seleccionarTabLogin('administrador')" class="w-full py-2.5 px-2 text-xs sm:text-sm font-bold rounded-xl transition duration-150 text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5 truncate">
+          <i class="fa-solid fa-shield-halved flex-shrink-0"></i> <span class="truncate">Administrador</span>
+        </button>
+      </div>
+
+      <!-- Formulario de Login -->
+      <form id="form-login" onsubmit="ejecutarLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Usuario</label>
+          <div class="relative">
+            <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+              <i class="fa-regular fa-user"></i>
+            </span>
+            <input type="text" id="login-username" required placeholder="Ingrese su usuario" autocomplete="username"
+              class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white transition">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Contraseña</label>
+          <div class="relative">
+            <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+              <i class="fa-solid fa-lock"></i>
+            </span>
+            <input type="password" id="login-password" required placeholder="••••••••" autocomplete="current-password"
+              class="w-full pl-10 pr-11 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white transition">
+            <!-- Botón Ojito -->
+            <button type="button" onclick="togglePasswordVisibility('login-password', 'eye-icon-login')" class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400 hover:text-slate-600">
+              <i id="eye-icon-login" class="fa-regular fa-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Mensaje de Error en Login -->
+        <div id="login-error" class="hidden text-xs text-red-600 bg-red-50 p-3 rounded-xl border border-red-100 flex items-center gap-2">
+          <i class="fa-solid fa-circle-exclamation text-base"></i>
+          <span id="login-error-msg">Credenciales incorrectas.</span>
+        </div>
+
+        <button type="submit" id="btn-login-submit" class="w-full py-3 bg-orange-600 hover:bg-orange-700 active:scale-[0.99] text-white font-bold rounded-xl shadow-lg shadow-orange-600/25 transition duration-150 flex items-center justify-center gap-2 mt-2">
+          <span>Ingresar al Sistema</span>
+          <i class="fa-solid fa-arrow-right"></i>
+        </button>
+      </form>
+
+      <div class="mt-6 pt-4 border-t border-slate-100 text-center text-[11px] text-slate-400">
+        Sesión protegida por JWT de 8 horas continuas
+      </div>
+    </div>
+  </div>
+
+  <!-- ==============================================================================
+       5. APLICACIÓN PRINCIPAL AUTENTICADA (SHELL & VISTAS)
+       ============================================================================== -->
+  <div id="app-shell" class="hidden flex-1 flex flex-col h-full overflow-hidden">
+    
+    <!-- Barra Superior (Topbar) - 100% responsiva sin desbordes -->
+    <header class="bg-white border-b border-slate-200 px-3 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between shadow-xs z-30 w-full max-w-full">
+      <div class="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+        <img src="/img/logo.png" alt="Logo" onerror="this.src='/img/default-avatar.svg'" class="w-8 h-8 sm:w-9 sm:h-9 object-contain flex-shrink-0">
+        <div class="min-w-0">
+          <h2 class="text-xs sm:text-sm font-black text-slate-900 tracking-tight leading-none truncate">Bienes Nacionales</h2>
+          <span id="label-user-role" class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md inline-block mt-0.5">
+            Cargando...
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-3 flex-shrink-0">
+        <!-- Botón Configuración (Engranaje) - Exclusivo Administrador y Root -->
+        <button onclick="abrirModalConfiguracion()" class="admin-only hidden p-1.5 sm:p-2 text-slate-500 hover:text-orange-600 rounded-xl hover:bg-orange-50 transition" title="Configuración de Base de Datos y Plantillas">
+          <i class="fa-solid fa-gear text-sm sm:text-base"></i>
+        </button>
+
+        <!-- Botón de Perfil del Usuario -->
+        <button onclick="abrirModalPerfil()" class="flex items-center gap-1.5 sm:gap-2 hover:bg-slate-100 p-1 sm:p-1.5 rounded-xl transition text-left" title="Mi Perfil">
+          <img id="topbar-avatar" src="/img/default-avatar.svg" onerror="this.src='/img/default-avatar.svg'" alt="Avatar" class="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover border border-slate-200 bg-orange-50 flex-shrink-0">
+          <div class="hidden md:block">
+            <p id="topbar-username" class="text-xs font-bold text-slate-800 leading-tight">Usuario</p>
+            <p id="topbar-cargo" class="text-[10px] text-slate-400">Cargo</p>
+          </div>
+        </button>
+
+        <!-- Botón Salir -->
+        <button onclick="ejecutarLogout()" class="p-1.5 sm:p-2 text-slate-400 hover:text-red-600 rounded-xl hover:bg-red-50 transition" title="Cerrar Sesión">
+          <i class="fa-solid fa-arrow-right-from-bracket text-sm sm:text-base"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Barra de Navegación de Pestañas (Oculta en móviles, activa solo en Desktop y Tablet) -->
+    <nav class="hidden sm:flex bg-white border-b border-slate-200 px-4 items-center gap-1 overflow-x-auto no-scrollbar z-20">
+      <button onclick="navegarA('dashboard')" id="nav-dashboard" class="nav-btn py-3 px-3.5 text-xs font-bold border-b-2 border-orange-600 text-orange-600 flex items-center gap-2 whitespace-nowrap">
+        <i class="fa-solid fa-chart-pie"></i> Resumen
+      </button>
+      <button onclick="navegarA('inventario')" id="nav-inventario" class="nav-btn py-3 px-3.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-900 flex items-center gap-2 whitespace-nowrap">
+        <i class="fa-solid fa-boxes-stacked"></i> Base de Datos
+      </button>
+      <button onclick="navegarA('qr')" id="nav-qr" class="nav-btn py-3 px-3.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-900 flex items-center gap-2 whitespace-nowrap">
+        <i class="fa-solid fa-barcode"></i> Escáner
+      </button>
+      <!-- Traslado por Lote en Menú Desktop / Tablet (Visible para Administrador y Root) -->
+      <button onclick="navegarA('traslado')" id="nav-traslado" class="nav-btn py-3 px-3.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-900 flex items-center gap-2 whitespace-nowrap admin-only hidden" title="Reubicación Masiva de Bienes">
+        <i class="fa-solid fa-truck-ramp-box text-purple-600"></i> Traslado por Lote
+      </button>
+      <button onclick="navegarA('desincorporar')" id="nav-desincorporar" class="nav-btn py-3 px-3.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-900 flex items-center gap-2 whitespace-nowrap admin-only hidden">
+        <i class="fa-solid fa-trash-can-arrow-up text-red-500"></i> Desincorporar
+      </button>
+      <button onclick="navegarA('usuarios')" id="nav-usuarios" class="nav-btn py-3 px-3.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-900 flex items-center gap-2 whitespace-nowrap admin-only hidden">
+        <i class="fa-solid fa-users-gear text-purple-600"></i> Gestión & Control
+      </button>
+    </nav>
+
+    <!-- Contenedor Principal Desplazable -->
+    <main class="flex-1 overflow-y-auto p-3 sm:p-6 pb-24 sm:pb-8 max-w-full overflow-x-hidden">
+
+      <!-- ==============================================================================
+           VISTA 1: RESUMEN / DASHBOARD CON CARRUSEL DE 2 PANTALLAS EN MÓVIL
+           Pantalla 1: Resumen de Inventario (3 Tarjetas Métricas)
+           Pantalla 2: Acciones Principales / Rápidas (5 Tarjetas de Acción)
+           Swipe left / Swipe right con indicador visual de posición
+           ============================================================================== -->
+      <div id="view-dashboard" class="space-y-3 sm:space-y-6 max-w-7xl mx-auto overflow-x-hidden">
+        
+        <!-- Paginador / Switcher de 2 Pantallas en Móvil -->
+        <div class="sm:hidden flex items-center justify-between bg-white p-1 rounded-2xl border border-slate-200 shadow-xs mb-1">
+          <button id="carrusel-tab-resumen" onclick="irACarruselSlide(0)" class="flex-1 py-2 px-3 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 bg-orange-600 text-white shadow-xs whitespace-nowrap">
+            <i class="fa-solid fa-chart-pie text-xs"></i>
+            <span>Resumen</span>
+          </button>
+          <button id="carrusel-tab-acciones" onclick="irACarruselSlide(1)" class="flex-1 py-2 px-3 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 text-slate-500 hover:text-slate-800 whitespace-nowrap">
+            <i class="fa-solid fa-bolt text-xs"></i>
+            <span>Acciones Rápidas</span>
+          </button>
+        </div>
+
+        <!-- Indicador de Puntos (Dots) del Carrusel en Móvil -->
+        <div class="sm:hidden flex justify-center items-center gap-1.5 mb-2">
+          <button onclick="irACarruselSlide(0)" id="carrusel-dot-0" class="w-6 h-2 rounded-full bg-orange-600 transition-all duration-300" aria-label="Pantalla 1: Resumen de Inventario"></button>
+          <button onclick="irACarruselSlide(1)" id="carrusel-dot-1" class="w-2 h-2 rounded-full bg-slate-300 hover:bg-slate-400 transition-all duration-300" aria-label="Pantalla 2: Acciones Principales"></button>
+        </div>
+
+        <!-- Contenedor Deslizable del Carrusel (Móvil horizontal con swipe / Desktop apilado responsivo) -->
+        <div id="carrusel-dashboard" class="flex sm:flex-col overflow-x-auto sm:overflow-visible snap-x snap-mandatory no-scrollbar gap-4 sm:gap-6 pb-2 transition-all">
+          
+          <!-- PANTALLA 1: RESUMEN DE INVENTARIO -->
+          <div id="carrusel-slide-0" class="w-full min-w-full sm:min-w-0 snap-center space-y-2 flex-shrink-0 sm:flex-shrink">
+            <div class="flex items-center justify-between px-1">
+              <h3 class="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                <i class="fa-solid fa-chart-pie text-orange-600"></i> Resumen de Inventario
+              </h3>
+              <span class="text-[11px] text-slate-400 sm:inline hidden">Toque una tarjeta para filtrar</span>
+              <span class="text-[10px] text-orange-600 font-bold sm:hidden flex items-center gap-1">
+                <span>Deslizar a acciones</span> <i class="fa-solid fa-arrow-right"></i>
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <!-- Tarjeta 1: Total Bienes Activos -->
+              <button onclick="filtrarInventarioPorEstado('TODOS')"
+                class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between hover:border-orange-400 hover:shadow-md transition text-left w-full group cursor-pointer">
+                <div class="min-w-0 flex-1 pr-2">
+                  <p class="text-xs font-bold text-slate-500 uppercase tracking-wider group-hover:text-orange-600 transition truncate">Total de Bienes</p>
+                  <h3 id="stat-total-activos" class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">0</h3>
+                  <p class="text-[11px] text-slate-400 mt-0.5 truncate">Ver inventario completo →</p>
+                </div>
+                <div class="w-11 h-11 sm:w-12 sm:h-12 bg-orange-100 rounded-2xl flex items-center justify-center text-orange-600 text-lg sm:text-xl group-hover:scale-110 transition flex-shrink-0">
+                  <i class="fa-solid fa-boxes-stacked"></i>
+                </div>
+              </button>
+
+              <!-- Tarjeta 2: Total OPERATIVOS -->
+              <button onclick="filtrarInventarioPorEstado('OPERATIVO')"
+                class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between hover:border-emerald-400 hover:shadow-md transition text-left w-full group cursor-pointer">
+                <div class="min-w-0 flex-1 pr-2">
+                  <p class="text-xs font-bold text-emerald-600 uppercase tracking-wider truncate">Total Operativos</p>
+                  <h3 id="stat-total-operativos" class="text-2xl sm:text-3xl font-black text-emerald-600 mt-1">0</h3>
+                  <p class="text-[11px] text-slate-400 mt-0.5 truncate">Ver solo operativos →</p>
+                </div>
+                <div class="w-11 h-11 sm:w-12 sm:h-12 bg-emerald-100 rounded-2xl flex items-center justify-center text-emerald-600 text-lg sm:text-xl group-hover:scale-110 transition flex-shrink-0">
+                  <i class="fa-solid fa-circle-check"></i>
+                </div>
+              </button>
+
+              <!-- Tarjeta 3: Total INOPERATIVOS (No Operativos) -->
+              <button onclick="filtrarInventarioPorEstado('INOPERATIVO')"
+                class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between hover:border-amber-400 hover:shadow-md transition text-left w-full group cursor-pointer">
+                <div class="min-w-0 flex-1 pr-2">
+                  <p class="text-xs font-bold text-amber-600 uppercase tracking-wider truncate">Total No Operativos</p>
+                  <h3 id="stat-total-inoperativos" class="text-2xl sm:text-3xl font-black text-amber-600 mt-1">0</h3>
+                  <p class="text-[11px] text-slate-400 mt-0.5 truncate">Ver solo inoperativos →</p>
+                </div>
+                <div class="w-11 h-11 sm:w-12 sm:h-12 bg-amber-100 rounded-2xl flex items-center justify-center text-amber-600 text-lg sm:text-xl group-hover:scale-110 transition flex-shrink-0">
+                  <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- PANTALLA 2: ACCIONES PRINCIPALES / ACCIONES RÁPIDAS -->
+          <div id="carrusel-slide-1" class="w-full min-w-full sm:min-w-0 snap-center space-y-2 flex-shrink-0 sm:flex-shrink">
+            <div class="flex items-center justify-between px-1">
+              <h3 class="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                <i class="fa-solid fa-bolt text-orange-600"></i> Acciones Rápidas
+              </h3>
+              <span class="text-[10px] text-orange-600 font-bold sm:hidden flex items-center gap-1">
+                <i class="fa-solid fa-arrow-left"></i> <span>Volver a resumen</span>
+              </span>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              <!-- Tarjeta 1: Escáner de Códigos de Barras -->
+              <button onclick="navegarA('qr')" class="bg-gradient-to-br from-orange-500 to-orange-600 text-white p-4 rounded-2xl shadow-md hover:shadow-lg transition text-left flex flex-col justify-between h-28 group">
+                <div class="w-8 h-8 bg-white/20 rounded-xl flex items-center justify-center text-base">
+                  <i class="fa-solid fa-barcode"></i>
+                </div>
+                <div>
+                  <span class="text-[11px] text-orange-100 font-medium">Cámara Móvil</span>
+                  <p class="text-xs sm:text-sm font-bold leading-tight">Escanear</p>
+                </div>
+              </button>
+
+              <!-- Tarjeta 2: Buscar Bien -->
+              <button onclick="abrirModalBuscarBienEstetico()" class="bg-white border border-slate-200 text-slate-800 p-4 rounded-2xl shadow-xs hover:border-orange-500 transition text-left flex flex-col justify-between h-28 group">
+                <div class="w-8 h-8 bg-orange-50 rounded-xl flex items-center justify-center text-orange-600 text-base">
+                  <i class="fa-solid fa-magnifying-glass"></i>
+                </div>
+                <div>
+                  <span class="text-[11px] text-slate-500 font-medium">Búsqueda Directa</span>
+                  <p class="text-xs sm:text-sm font-bold text-slate-900 leading-tight">Buscar Bien</p>
+                </div>
+              </button>
+
+              <!-- Tarjeta 3: Nuevo Bien -->
+              <button onclick="abrirModalNuevoBien()" class="bg-white border border-slate-200 text-slate-800 p-4 rounded-2xl shadow-xs hover:border-purple-500 transition text-left flex flex-col justify-between h-28 group">
+                <div class="w-8 h-8 bg-purple-50 rounded-xl flex items-center justify-center text-purple-600 text-base">
+                  <i class="fa-solid fa-plus"></i>
+                </div>
+                <div>
+                  <span class="text-[11px] text-slate-500 font-medium">Alta Manual</span>
+                  <p class="text-xs sm:text-sm font-bold text-slate-900 leading-tight">Nuevo Bien</p>
+                </div>
+              </button>
+
+              <!-- Tarjeta 4: Ver Base de Datos -->
+              <button onclick="navegarA('inventario')" class="bg-white border border-slate-200 text-slate-800 p-4 rounded-2xl shadow-xs hover:border-slate-400 transition text-left flex flex-col justify-between h-28 group">
+                <div class="w-8 h-8 bg-slate-100 rounded-xl flex items-center justify-center text-slate-700 text-base">
+                  <i class="fa-solid fa-table-list"></i>
+                </div>
+                <div>
+                  <span class="text-[11px] text-slate-500 font-medium">Inventario Completo</span>
+                  <p class="text-xs sm:text-sm font-bold text-slate-900 leading-tight">Ver Base de Datos</p>
+                </div>
+              </button>
+
+              <!-- Tarjeta 5: Traslado por Lote -->
+              <button onclick="navegarA('traslado')" class="col-span-2 sm:col-span-1 bg-white border border-slate-200 text-slate-800 p-4 rounded-2xl shadow-xs hover:border-purple-400 transition text-left flex flex-col justify-between h-28 group">
+                <div class="w-8 h-8 bg-purple-50 rounded-xl flex items-center justify-center text-purple-600 text-base">
+                  <i class="fa-solid fa-truck-ramp-box"></i>
+                </div>
+                <div>
+                  <span class="text-[11px] text-slate-500 font-medium">Reubicación Masiva</span>
+                  <p class="text-xs sm:text-sm font-bold text-slate-900 leading-tight">Traslado por Lote</p>
+                </div>
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- ==============================================================================
+           VISTA 2: BASE DE DATOS / INVENTARIO GENERAL (CON PESTAÑAS BIENES, RESPONSABLES, ÁREAS)
+           ============================================================================== -->
+      <div id="view-inventario" class="hidden space-y-4 max-w-7xl mx-auto">
+        
+        <!-- Flecha de Retroceso al Dashboard -->
+        <div class="flex items-center justify-between">
+          <button onclick="navegarA('dashboard')" class="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-orange-600 bg-white border border-slate-200 px-3.5 py-2 rounded-xl shadow-xs transition">
+            <i class="fa-solid fa-arrow-left"></i> Volver al Inicio
+          </button>
+        </div>
+
+        <!-- Pestañas Superiores de Base de Datos (Bienes, Responsables y Áreas) -->
+        <div class="flex items-center gap-1.5 p-1.5 bg-slate-100 rounded-2xl border border-slate-200">
+          <button onclick="cambiarSubtabBaseDatos('bienes')" id="btn-bd-tab-bienes"
+            class="flex-1 py-2.5 px-3 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 bg-white text-orange-600 shadow-xs">
+            <i class="fa-solid fa-boxes-stacked"></i> <span>Bienes (Inventario)</span>
+          </button>
+          <button onclick="cambiarSubtabBaseDatos('responsables')" id="btn-bd-tab-responsables"
+            class="flex-1 py-2.5 px-3 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900">
+            <i class="fa-solid fa-users"></i> <span>Responsables</span>
+          </button>
+          <button onclick="cambiarSubtabBaseDatos('areas')" id="btn-bd-tab-areas"
+            class="flex-1 py-2.5 px-3 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900">
+            <i class="fa-solid fa-location-dot"></i> <span>Áreas</span>
+          </button>
+        </div>
+
+        <!-- ==============================================================================
+             SUB-PESTAÑA 1: INVENTARIO DE BIENES
+             ============================================================================== -->
+        <div id="bd-seccion-bienes" class="space-y-4">
+          <!-- Barra de Control y Acciones Superiores (Sin Scroll Horizontal y Amplitud Confortable) -->
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+            
+            <!-- Buscador en Tiempo Real -->
+            <div class="relative w-full">
+              <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+                <i class="fa-solid fa-magnifying-glass"></i>
+              </span>
+              <input type="text" id="filtro-busqueda" oninput="debounceBuscarBienes()" placeholder="Buscar por Bien Público, Serial, Marca, Responsable..."
+                class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-orange-500">
+            </div>
+
+            <!-- Filtros y Acciones con Espaciado Generoso y sin scroll horizontal -->
+            <div class="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+              <!-- Cuadrícula Adaptable de Filtros (2 columnas en móvil, 4 en tablet/desktop) -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 flex-1">
+                <select id="filtro-estado" onchange="cargarListaBienes()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500">
+                  <option value="TODOS">Estado: Todos</option>
+                  <option value="OPERATIVO">OPERATIVO</option>
+                  <option value="INOPERATIVO">INOPERATIVO</option>
+                </select>
+
+                <select id="filtro-area" onchange="cargarListaBienes()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500 truncate" title="Filtrar por Área">
+                  <option value="TODAS">Área: Todas</option>
+                </select>
+
+                <select id="filtro-responsable" onchange="cargarListaBienes()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500 truncate" title="Filtrar por Responsable">
+                  <option value="TODOS">Responsable: Todos</option>
+                  <option value="SIN_RESPONSABLE">Sin responsable asignado</option>
+                </select>
+
+                <button onclick="toggleFiltroInconsistencias()" id="btn-filtro-alertas" class="w-full px-3 py-2 bg-slate-100 hover:bg-orange-50 text-slate-700 hover:text-orange-600 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs" title="Ver alertas de importación">
+                  <i class="fa-solid fa-triangle-exclamation text-amber-500"></i> Alertas
+                </button>
+              </div>
+
+              <!-- Acciones de Administrador (Amplitud uniforme y sin sofocarse) -->
+              <div class="grid grid-cols-3 sm:flex items-center gap-2.5 admin-only hidden shrink-0">
+                <!-- Botón Configuración (Engranaje) -->
+                <button onclick="abrirModalConfiguracion()" class="py-2.5 px-3.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 whitespace-nowrap" title="Configuración de Base de Datos y Plantillas Oficiales">
+                  <i class="fa-solid fa-gear text-orange-400"></i> <span class="hidden sm:inline">Configuración</span><span class="sm:hidden">Config</span>
+                </button>
+
+                <!-- Menú de Exportación Directa Institucional -->
+                <div class="relative group">
+                  <button class="w-full py-2.5 px-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 whitespace-nowrap" title="Descargar reportes oficiales de inventario">
+                    <i class="fa-solid fa-file-excel text-emerald-600"></i> Exportar <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                  </button>
+                  <div class="absolute right-0 mt-1 w-56 bg-white rounded-xl shadow-xl border border-slate-100 hidden group-hover:block z-30 p-1.5 space-y-1">
+                    <button onclick="solicitarExportacionConNombre('operativos')" class="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 rounded-lg transition flex items-center gap-2">
+                      <i class="fa-solid fa-circle-check text-emerald-500"></i> Bienes_Operativos.xlsx
+                    </button>
+                    <button onclick="solicitarExportacionConNombre('inoperativos')" class="w-full text-left px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-amber-50 hover:text-amber-700 rounded-lg transition flex items-center gap-2">
+                      <i class="fa-solid fa-triangle-exclamation text-amber-500"></i> Bienes_Inoperativos.xlsx
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Botón + Nuevo -->
+                <button onclick="abrirModalNuevoBien()" class="py-2.5 px-4 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 whitespace-nowrap">
+                  <i class="fa-solid fa-plus"></i> Nuevo
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tabla de Bienes e Inventario (Desktop) y Tarjetas Ordenadas (Móvil) -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            
+            <!-- Vista de Tabla Tradicional (Solo en Desktop y Tablet grande) -->
+            <div class="overflow-x-auto hidden md:block">
+              <table class="w-full text-left text-xs text-slate-700">
+                <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  <tr>
+                    <th class="py-3 px-4">Bien Público</th>
+                    <th class="py-3 px-4">Descripción del Activo</th>
+                    <th class="py-3 px-4">Clasificación</th>
+                    <th class="py-3 px-4">Marca / Modelo / Serial</th>
+                    <th class="py-3 px-4">Área / Custodio</th>
+                    <th class="py-3 px-4 text-center">Estado</th>
+                    <th class="py-3 px-4 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="tabla-bienes-body" class="divide-y divide-slate-100">
+                  <tr>
+                    <td colspan="7" class="py-8 text-center text-slate-400">Cargando inventario...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Vista de Tarjetas Adaptadas para Móvil (Sin Scroll Horizontal) -->
+            <div id="lista-bienes-cards-movil" class="md:hidden p-3 space-y-3">
+              <p class="py-8 text-center text-xs text-slate-400">Cargando inventario...</p>
+            </div>
+
+            <div id="tabla-bienes-footer" class="p-3 bg-slate-50 border-t border-slate-100 text-xs text-slate-500 flex justify-between items-center">
+              <span id="contador-bienes">Mostrando 0 bienes</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==============================================================================
+             SUB-PESTAÑA 2: GESTIÓN DE RESPONSABLES / CUSTODIOS
+             ============================================================================== -->
+        <div id="bd-seccion-responsables" class="hidden space-y-4">
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-users text-orange-600"></i> Directorio de Responsables / Custodios
+              </h3>
+              <p class="text-xs text-slate-500">Edite nombres para corregir errores ortográficos o unifique bienes bajo un solo custodio.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <input type="text" id="filtro-tabla-responsables" oninput="filtrarTablaResponsables()" placeholder="Buscar responsable..."
+                class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-orange-500 focus:outline-none">
+              <button onclick="abrirModalCrearResponsable()" class="py-2 px-3.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl shadow-xs transition flex items-center gap-1.5 whitespace-nowrap admin-only hidden">
+                <i class="fa-solid fa-user-plus"></i> <span class="hidden sm:inline">Nuevo</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs text-slate-700">
+                <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  <tr>
+                    <th class="py-3 px-4">Custodio / Responsable de Uso</th>
+                    <th class="py-3 px-4 text-center">Bienes Asignados</th>
+                    <th class="py-3 px-4 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="tabla-responsables-body" class="divide-y divide-slate-100">
+                  <tr>
+                    <td colspan="3" class="py-8 text-center text-slate-400">Cargando directorio de custodios...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==============================================================================
+             SUB-PESTAÑA 3: GESTIÓN DE ÁREAS Y UNIDADES DE TRABAJO
+             ============================================================================== -->
+        <div id="bd-seccion-areas" class="hidden space-y-4">
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-location-dot text-orange-600"></i> Áreas y Unidades de Trabajo
+              </h3>
+              <p class="text-xs text-slate-500">Administre las dependencias institucionales, edite nombres o añada nuevas unidades.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <input type="text" id="filtro-tabla-areas" oninput="filtrarTablaAreas()" placeholder="Buscar área..."
+                class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-orange-500 focus:outline-none">
+              <button onclick="abrirModalCrearArea('gestion')" class="py-2 px-3.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl shadow-xs transition flex items-center gap-1.5 whitespace-nowrap admin-only hidden">
+                <i class="fa-solid fa-plus"></i> <span class="hidden sm:inline">Nueva Área</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs text-slate-700">
+                <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  <tr>
+                    <th class="py-3 px-4">Área / Unidad de Trabajo</th>
+                    <th class="py-3 px-4">Visualización en Filtros</th>
+                    <th class="py-3 px-4 text-center">Bienes Activos</th>
+                    <th class="py-3 px-4 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="tabla-areas-body" class="divide-y divide-slate-100">
+                  <tr>
+                    <td colspan="4" class="py-8 text-center text-slate-400">Cargando catálogo de áreas...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ==============================================================================
+           VISTA 3: ESCÁNER CON CÁMARA MÓVIL Y GENERADOR CONSECUTIVO SIN DUPLICADOS
+           ============================================================================== -->
+      <!-- ==============================================================================
+           VISTA 3: ESCÁNER DUAL (BARRAS Y QR) Y GENERADOR DE CÓDIGOS QR GENÉRICOS
+           ============================================================================== -->
+      <div id="view-qr" class="hidden space-y-4 sm:space-y-6 max-w-2xl mx-auto">
+        
+        <!-- Barra Superior: Retroceso y Selector de Pestañas -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <button onclick="navegarA('dashboard')" class="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-orange-600 bg-white border border-slate-200 px-3.5 py-2 rounded-xl shadow-xs transition w-fit">
+            <i class="fa-solid fa-arrow-left"></i> Volver al Inicio
+          </button>
+
+          <!-- Pestañas del Módulo Escáner (Cámara vs Generador de QR) -->
+          <div class="flex items-center bg-white p-1 rounded-2xl border border-slate-200 shadow-xs">
+            <button id="tab-sub-escaner-camara" onclick="cambiarSubvistaEscaner('camara')" class="flex-1 sm:flex-none py-2 px-3.5 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 bg-orange-600 text-white shadow-xs whitespace-nowrap">
+              <i class="fa-solid fa-camera"></i> Escáner (Barras / QR)
+            </button>
+            <button id="tab-sub-escaner-generador" onclick="cambiarSubvistaEscaner('generador')" class="flex-1 sm:flex-none py-2 px-3.5 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900 whitespace-nowrap">
+              <i class="fa-solid fa-qrcode"></i> Generador de QR
+            </button>
+          </div>
+        </div>
+
+        <!-- SUB-VISTA 1: CÁMARA ESCÁNER DUAL (BARRAS Y QR) -->
+        <div id="subview-escaner-camara" class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm text-center">
+          <h3 class="text-lg font-black text-slate-900 tracking-tight flex items-center justify-center gap-2">
+            <i class="fa-solid fa-barcode text-orange-600"></i>
+            <i class="fa-solid fa-qrcode text-orange-600"></i>
+            <span>Lector de Códigos de Barras y QR</span>
+          </h3>
+          <p class="text-xs text-slate-500 mt-1">Apunte la cámara a la etiqueta física con código de barras o código QR</p>
+
+          <!-- Ventana de Cámara con Haz Láser -->
+          <div class="mt-6 mx-auto max-w-sm rounded-2xl overflow-hidden border-2 border-orange-500 qr-scanner-box bg-black aspect-video sm:aspect-square flex items-center justify-center relative shadow-inner">
+            <div id="qr-reader" class="w-full h-full"></div>
+            <div id="qr-laser" class="qr-laser-line hidden"></div>
+          </div>
+
+          <div class="mt-4 flex flex-wrap justify-center gap-3">
+            <button id="btn-toggle-camara" onclick="toggleEscanerCamara()" class="py-2.5 px-6 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center gap-2">
+              <i class="fa-solid fa-camera"></i> <span id="label-camara">Iniciar Cámara</span>
+            </button>
+          </div>
+
+          <!-- Búsqueda Manual (Siempre disponible como respaldo) -->
+          <div class="mt-6 pt-6 border-t border-slate-100 max-w-sm mx-auto">
+            <p class="text-xs font-semibold text-slate-600 mb-2">¿Prefiere ingresarlo manualmente? Escriba el número o código:</p>
+            <div class="flex gap-2">
+              <input type="text" id="input-codigo-manual" placeholder="Ej: 480929, QR001 o BN-2024-00101" class="flex-1 px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs uppercase font-medium focus:ring-2 focus:ring-orange-500" onkeydown="if(event.key==='Enter') buscarCodigoManual()">
+              <button onclick="buscarCodigoManual()" class="py-2 px-4 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl transition">
+                Consultar
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUB-VISTA 2: GENERADOR E IMPRESIÓN DE CÓDIGOS QR (2.5 x 2.5 cm) -->
+        <div id="subview-escaner-generador" class="hidden space-y-4">
+          <!-- Tarjeta de Control del Generador -->
+          <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+            <div class="flex items-center gap-3 pb-4 border-b border-slate-100 mb-5">
+              <div class="w-11 h-11 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center text-xl flex-shrink-0">
+                <i class="fa-solid fa-qrcode"></i>
+              </div>
+              <div>
+                <h3 class="text-base sm:text-lg font-black text-slate-900 tracking-tight">Generador de Códigos QR Genéricos</h3>
+                <p class="text-xs text-slate-500">Cree etiquetas QR correlativas (ej: QR001, QR002...) e imprímalas en PDF a tamaño 2.5x2.5 cm</p>
+              </div>
+            </div>
+
+            <!-- Resumen Rápido de Estados -->
+            <div class="grid grid-cols-3 gap-2 sm:gap-3 mb-5">
+              <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Disponibles</span>
+                <span id="stat-qr-disponibles" class="text-xl sm:text-2xl font-black text-emerald-600">0</span>
+              </div>
+              <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Asignados</span>
+                <span id="stat-qr-asignados" class="text-xl sm:text-2xl font-black text-blue-600">0</span>
+              </div>
+              <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total Creados</span>
+                <span id="stat-qr-total" class="text-xl sm:text-2xl font-black text-slate-800">0</span>
+              </div>
+            </div>
+
+            <!-- Contador con Flechitas y Opciones Rápidas (10, 20, 30, 50) -->
+            <div class="space-y-4 bg-orange-50/40 border border-orange-100 rounded-2xl p-4 sm:p-5">
+              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider text-center sm:text-left">
+                Cantidad de etiquetas QR a generar:
+              </label>
+
+              <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+                <!-- Stepper con Flechitas / Botones - y + -->
+                <div class="flex items-center gap-2 bg-white border border-slate-200 rounded-2xl p-1 shadow-xs">
+                  <button type="button" onclick="ajustarContadorQr(-5)" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-base flex items-center justify-center transition active:scale-95" title="Restar 5">
+                    <i class="fa-solid fa-angles-left text-xs"></i>
+                  </button>
+                  <button type="button" onclick="ajustarContadorQr(-1)" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-lg flex items-center justify-center transition active:scale-95" title="Restar 1">
+                    -
+                  </button>
+                  <input type="number" id="input-cantidad-qr" min="1" max="500" value="10" class="w-20 text-center font-black text-xl text-slate-900 bg-transparent border-0 focus:ring-0 py-1" oninput="actualizarRangoQrGeneracion()">
+                  <button type="button" onclick="ajustarContadorQr(1)" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-lg flex items-center justify-center transition active:scale-95" title="Sumar 1">
+                    +
+                  </button>
+                  <button type="button" onclick="ajustarContadorQr(5)" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-base flex items-center justify-center transition active:scale-95" title="Sumar 5">
+                    <i class="fa-solid fa-angles-right text-xs"></i>
+                  </button>
+                </div>
+
+                <!-- Botones de Opciones Rápidas 10, 20, 30, 50 -->
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                  <button type="button" onclick="fijarCantidadQr(10)" class="py-2 px-3 bg-white hover:bg-orange-600 hover:text-white border border-slate-200 text-slate-700 font-bold text-xs rounded-xl shadow-xs transition">
+                    10 QR
+                  </button>
+                  <button type="button" onclick="fijarCantidadQr(20)" class="py-2 px-3 bg-white hover:bg-orange-600 hover:text-white border border-slate-200 text-slate-700 font-bold text-xs rounded-xl shadow-xs transition">
+                    20 QR
+                  </button>
+                  <button type="button" onclick="fijarCantidadQr(30)" class="py-2 px-3 bg-white hover:bg-orange-600 hover:text-white border border-slate-200 text-slate-700 font-bold text-xs rounded-xl shadow-xs transition">
+                    30 QR
+                  </button>
+                  <button type="button" onclick="fijarCantidadQr(50)" class="py-2 px-3 bg-white hover:bg-orange-600 hover:text-white border border-slate-200 text-slate-700 font-bold text-xs rounded-xl shadow-xs transition">
+                    50 QR
+                  </button>
+                </div>
+              </div>
+
+              <!-- Rango Resultante de Generación -->
+              <div class="bg-white rounded-xl border border-orange-200 p-3 flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="text-slate-500">Próximo inicio correlativo:</span>
+                  <span id="label-qr-proximo" class="font-mono font-black text-orange-600 text-sm">QR001</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-slate-500">Rango del nuevo lote:</span>
+                  <span id="label-qr-rango" class="font-mono font-black text-slate-900 text-sm">QR001 al QR010</span>
+                </div>
+              </div>
+
+              <!-- Botones de Acción: Generar e Imprimir PDF -->
+              <div class="pt-2 flex flex-col sm:flex-row gap-3">
+                <button type="button" onclick="generarEImprimirQr()" id="btn-generar-imprimir-qr" class="flex-1 py-3 px-4 bg-orange-600 hover:bg-orange-700 active:scale-[0.99] text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-2">
+                  <i class="fa-solid fa-print text-sm"></i>
+                  <span>Generar e Imprimir Etiquetas (PDF 2.5x2.5 cm)</span>
+                </button>
+                <button type="button" onclick="generarLoteQrSoloBd()" id="btn-generar-solo-bd" class="py-3 px-4 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-bold text-xs rounded-xl transition flex items-center justify-center gap-2">
+                  <i class="fa-solid fa-database text-slate-500"></i>
+                  <span>Solo Registrar en BD</span>
+                </button>
+              </div>
+
+              <p class="text-[11px] text-slate-500 text-center">
+                <i class="fa-solid fa-circle-info text-orange-500"></i>
+                Las etiquetas se generan automáticamente en cuadrícula de 2.5x2.5 cm por etiqueta con borde punteado de corte, listas para imprimir o guardar como PDF.
+              </p>
+            </div>
+          </div>
+
+          <!-- TARJETA 2: REIMPRESIÓN Y DESCARGA DE ETIQUETAS QR EXISTENTES (POR EXTRAVÍO O DAÑO) -->
+          <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+            <div class="flex items-center gap-3 pb-4 border-b border-slate-100 mb-4">
+              <div class="w-11 h-11 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center text-xl flex-shrink-0">
+                <i class="fa-solid fa-print"></i>
+              </div>
+              <div>
+                <h3 class="text-base sm:text-lg font-black text-slate-900 tracking-tight">Reimpresión de Etiquetas QR Existentes</h3>
+                <p class="text-xs text-slate-500">Descargue o reimprima etiquetas individuales, rangos o listas en caso de extravío, deterioro o reposición física.</p>
+              </div>
+            </div>
+
+            <div class="space-y-3 bg-slate-50/80 border border-slate-200 rounded-2xl p-4 sm:p-5">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  Código(s) a reimprimir:
+                </label>
+                <div class="flex flex-col sm:flex-row gap-2">
+                  <div class="relative flex-1">
+                    <input type="text" id="input-reimprimir-qr" placeholder="Ej: QR001, o QR001-QR010, o QR001, QR004" class="w-full pl-9 pr-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs uppercase font-mono font-bold focus:ring-2 focus:ring-blue-500" oninput="consultarQrReimpresionDebounced()" onkeydown="if(event.key==='Enter') ejecutarReimpresionQr()">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400 text-xs"></i>
+                  </div>
+                  <button type="button" onclick="ejecutarReimpresionQr()" id="btn-reimprimir-input" class="py-2.5 px-4 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-print"></i>
+                    <span>Reimprimir PDF (2.5x2.5 cm)</span>
+                  </button>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1.5">
+                  Escriba un código individual (<span class="font-mono font-bold text-slate-700">QR001</span>), un rango (<span class="font-mono font-bold text-slate-700">QR001 al QR010</span>) o varios (<span class="font-mono font-bold text-slate-700">QR001, QR004, QR009</span>).
+                </p>
+              </div>
+
+              <!-- Caja de Estado y Previsualización en Tiempo Real del Código Consultado -->
+              <div id="box-info-reimpresion" class="hidden p-3.5 rounded-xl border text-xs transition-all"></div>
+            </div>
+          </div>
+
+          <!-- Listado Histórico de Códigos QR Registrados -->
+          <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 mb-3">
+              <div class="flex items-center gap-2">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                  <i class="fa-solid fa-list-check text-orange-600"></i> Catálogo de Códigos QR
+                </h4>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <!-- Buscador rápido en tabla -->
+                <div class="relative">
+                  <input type="text" id="filtro-buscar-qr-tabla" placeholder="Buscar QR o Nº de bien..." class="w-36 sm:w-48 pl-7 pr-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:ring-2 focus:ring-orange-500" oninput="filtrarTablaQrEnVivo()">
+                  <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-2 text-slate-400 text-[10px]"></i>
+                </div>
+
+                <!-- Filtro por Estado -->
+                <select id="select-filtro-qr-estado" onchange="cargarListadoQr()" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 font-semibold text-slate-700">
+                  <option value="TODOS">Todos</option>
+                  <option value="DISPONIBLE">Disponibles</option>
+                  <option value="ASIGNADO">Asignados</option>
+                </select>
+
+                <button onclick="cargarEstadoQr(); cargarListadoQr();" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition" title="Refrescar lista">
+                  <i class="fa-solid fa-arrows-rotate text-xs"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Barra de acciones cuando hay filas seleccionadas -->
+            <div id="barra-seleccion-qr" class="hidden bg-blue-50 border border-blue-200 rounded-2xl p-2.5 mb-3 flex items-center justify-between text-xs">
+              <span class="font-bold text-blue-800 flex items-center gap-2">
+                <i class="fa-solid fa-circle-check text-blue-600"></i>
+                <span id="count-qr-seleccionados">0</span> código(s) seleccionado(s)
+              </span>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="deseleccionarTodosQr()" class="py-1 px-2.5 text-slate-600 hover:text-slate-900 font-semibold rounded-lg hover:bg-blue-100/70 transition">
+                  Deseleccionar
+                </button>
+                <button type="button" onclick="reimprimirSeleccionadosQr()" class="py-1.5 px-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-xs transition flex items-center gap-1.5">
+                  <i class="fa-solid fa-print"></i> Reimprimir Seleccionados
+                </button>
+              </div>
+            </div>
+
+            <div class="max-h-72 overflow-y-auto no-scrollbar">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-[10px] font-bold text-slate-500 uppercase sticky top-0">
+                  <tr>
+                    <th class="py-2 px-3 w-8 text-center">
+                      <input type="checkbox" id="check-qr-todos" onchange="toggleSeleccionarTodosQr(this)" class="rounded text-orange-600 focus:ring-orange-500 cursor-pointer" title="Seleccionar todos">
+                    </th>
+                    <th class="py-2 px-3">Código QR</th>
+                    <th class="py-2 px-3">Estado</th>
+                    <th class="py-2 px-3">Bien Asignado / Ubicación</th>
+                    <th class="py-2 px-3 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="tabla-qr-items-body" class="divide-y divide-slate-100">
+                  <tr><td colspan="5" class="py-4 text-center text-slate-400">Cargando códigos QR...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ==============================================================================
+           VISTA 4: MÓDULO DE DESINCORPORACIÓN (EXCLUSIVO ADMINISTRADOR Y ROOT)
+           ============================================================================== -->
+      <div id="view-desincorporar" class="hidden space-y-4 sm:space-y-6 max-w-4xl mx-auto admin-only overflow-x-hidden">
+        
+        <!-- Flecha de Retroceso al Dashboard / Resumen -->
+        <div class="flex items-center justify-between">
+          <button onclick="navegarA('dashboard')" class="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-orange-600 bg-white border border-slate-200 px-3.5 py-2 rounded-xl shadow-xs transition">
+            <i class="fa-solid fa-arrow-left"></i> Volver al Inicio
+          </button>
+        </div>
+
+        <div class="bg-white rounded-3xl border border-slate-200 p-4 sm:p-6 shadow-sm overflow-hidden">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 mb-6">
+            <div>
+              <h3 class="text-base sm:text-lg font-black text-slate-900 tracking-tight flex items-center gap-2">
+                <i class="fa-solid fa-trash-can-arrow-up text-red-600"></i> Desincorporación de Bienes
+              </h3>
+              <p class="text-xs text-slate-500 mt-0.5">Búsqueda directa por número de bien y selección de periféricos</p>
+            </div>
+            <button onclick="abrirInformeDesincorporaciones()" class="w-full sm:w-auto justify-center py-2 px-3.5 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold rounded-xl border border-red-200 transition flex items-center gap-2 shadow-xs whitespace-nowrap" title="Ver informe de bienes desincorporados">
+              <i class="fa-solid fa-file-lines"></i> Ver Informe
+            </button>
+          </div>
+
+          <!-- Barra Unificada y Directa de Búsqueda para Desincorporar (Input + Cámara QR Compacta + Buscar) -->
+          <div class="mb-6 bg-slate-50 border border-slate-200 rounded-2xl p-3">
+            <div class="flex items-center gap-2">
+              <div class="relative flex-1">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+                  <i class="fa-solid fa-barcode text-red-500"></i>
+                </span>
+                <input type="text" id="input-desinc-buscar" placeholder="Número de bien público (ej: BN-2024-00101) o código de barras..."
+                  class="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-semibold uppercase focus:ring-2 focus:ring-red-500 focus:outline-none"
+                  onkeydown="if(event.key==='Enter') buscarBienParaDesincorporar()">
+              </div>
+              <!-- Botón Compacto para Captura / OCR de Etiqueta Física -->
+              <button onclick="iniciarOcrParaContexto('desincorporar')" class="py-2.5 px-3.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold text-xs rounded-xl transition flex items-center gap-1.5 shadow-xs whitespace-nowrap" title="Escanear etiqueta física">
+                <i class="fa-solid fa-camera"></i> <span class="hidden sm:inline">Escanear</span>
+              </button>
+              <!-- Botón Buscar -->
+              <button onclick="buscarBienParaDesincorporar()" class="py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl transition flex items-center gap-1.5 shadow-xs whitespace-nowrap">
+                <i class="fa-solid fa-magnifying-glass"></i> <span class="hidden xs:inline">Buscar</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Resultados y Selección de Ítems / Periféricos -->
+          <div id="desinc-resultado-box" class="hidden space-y-4">
+            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200">
+              <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Seleccione los elementos a desincorporar:</h4>
+              <div id="desinc-items-lista" class="space-y-2"></div>
+            </div>
+
+            <!-- Justificación Obligatoria -->
+            <div>
+              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Motivo / Justificación Legal y Técnica de la Desincorporación: <span class="text-red-500">*</span>
+              </label>
+              <textarea id="desinc-justificacion" rows="3" placeholder="Indique la causal de desecho (ej: Obsolescencia técnica irreparable, daño por sobretensión, etc.)"
+                class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-red-500 focus:outline-none"></textarea>
+            </div>
+
+            <div class="pt-2 flex justify-end">
+              <button onclick="confirmarEjecucionDesincorporar()" class="w-full sm:w-auto justify-center py-3 px-6 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-red-600/25 transition flex items-center gap-2">
+                <i class="fa-solid fa-triangle-exclamation"></i> Proceder con la Desincorporación
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==============================================================================
+           VISTA 5: GESTIÓN DE USUARIOS, AUDITORÍA Y HISTORIAL
+           ============================================================================== -->
+      <div id="view-usuarios" class="hidden space-y-6 max-w-7xl mx-auto admin-only">
+        
+        <!-- Flecha de Retroceso al Dashboard -->
+        <div class="flex items-center justify-between">
+          <button onclick="navegarA('dashboard')" class="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-orange-600 bg-white border border-slate-200 px-3.5 py-2 rounded-xl shadow-xs transition">
+            <i class="fa-solid fa-arrow-left"></i> Volver al Inicio
+          </button>
+        </div>
+
+        <!-- Pestañas Internas -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-2 shadow-xs flex flex-wrap gap-2">
+          <button onclick="seleccionarSubtabAdmin('trabajadores')" id="subtab-trabajadores" class="py-2 px-4 rounded-xl text-xs font-bold transition bg-orange-600 text-white">
+            <i class="fa-solid fa-users"></i> Usuarios y Administradores
+          </button>
+          <button onclick="seleccionarSubtabAdmin('historial')" id="subtab-historial" class="py-2 px-4 rounded-xl text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200">
+            <i class="fa-solid fa-clock-rotate-left"></i> Historial de Movimientos
+          </button>
+          <!-- Exclusivo ROOT (Invisibilidad absoluta para Administrador) -->
+          <button onclick="seleccionarSubtabAdmin('auditoria-root')" id="subtab-auditoria-root" class="py-2 px-4 rounded-xl text-xs font-bold transition bg-purple-100 text-purple-700 hover:bg-purple-200 root-only hidden">
+            <i class="fa-solid fa-shield-virus"></i> Seguridad Root
+          </button>
+          <button onclick="seleccionarSubtabAdmin('sesiones-root')" id="subtab-sesiones-root" class="py-2 px-4 rounded-xl text-xs font-bold transition bg-purple-100 text-purple-700 hover:bg-purple-200 root-only hidden">
+            <i class="fa-solid fa-user-clock"></i> Actividad y Horas (Root)
+          </button>
+        </div>
+
+        <!-- Panel 1: Lista de Usuarios (Trabajadores y Administradores - SIN ROOT) -->
+        <div id="panel-trabajadores" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Usuarios del Sistema</h3>
+              <p class="text-xs text-slate-500">Gestione trabajadores y cree otros administradores</p>
+            </div>
+            <button onclick="abrirModalCrearUsuario()" class="py-2 px-3.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5 shadow-sm">
+              <i class="fa-solid fa-user-plus"></i> Crear Cuenta
+            </button>
+          </div>
+
+          <!-- Tabla Desktop -->
+          <div class="overflow-x-auto hidden md:block">
+            <table class="w-full text-left text-xs text-slate-700">
+              <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                <tr>
+                  <th class="py-3 px-4">Usuario</th>
+                  <th class="py-3 px-4">Nombre Completo</th>
+                  <th class="py-3 px-4">Rol</th>
+                  <th class="py-3 px-4">Cargo</th>
+                  <th class="py-3 px-4 text-right">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="tabla-usuarios-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+
+          <!-- Tarjetas Móvil -->
+          <div id="lista-usuarios-cards-movil" class="md:hidden space-y-3"></div>
+        </div>
+
+        <!-- Panel 2: Historial de Movimientos de Bienes -->
+        <div id="panel-historial" class="hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Historial de Movimientos de Bienes</h3>
+            <p class="text-xs text-slate-500">Trazabilidad completa: qué cambió, quién lo hizo y fecha/hora exacta</p>
+          </div>
+
+          <!-- Tabla Desktop -->
+          <div class="overflow-x-auto hidden md:block">
+            <table class="w-full text-left text-xs text-slate-700">
+              <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                <tr>
+                  <th class="py-3 px-4">Fecha y Hora</th>
+                  <th class="py-3 px-4">Bien Público</th>
+                  <th class="py-3 px-4">Tipo Evento</th>
+                  <th class="py-3 px-4">Detalle del Cambio</th>
+                  <th class="py-3 px-4">Usuario Responsable</th>
+                </tr>
+              </thead>
+              <tbody id="tabla-historial-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+
+          <!-- Tarjetas Móvil -->
+          <div id="lista-historial-cards-movil" class="md:hidden space-y-3"></div>
+        </div>
+
+        <!-- Panel 3: Auditoría de Seguridad (Exclusivo Root) -->
+        <div id="panel-auditoria-root" class="hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4 root-only">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-base font-bold text-purple-900 flex items-center gap-2">
+                <i class="fa-solid fa-lock text-purple-600"></i> Registro de Seguridad del Sistema (Root)
+              </h3>
+              <p class="text-xs text-slate-500">Creación/eliminación de usuarios, importaciones y restablecimientos</p>
+            </div>
+            <span class="text-xs bg-purple-100 text-purple-800 font-bold px-2 py-1 rounded-md">Protegido</span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs text-slate-700">
+              <thead class="bg-purple-50 border-b border-purple-100 text-[11px] font-bold text-purple-900 uppercase tracking-wider">
+                <tr>
+                  <th class="py-3 px-4">Fecha y Hora</th>
+                  <th class="py-3 px-4">Evento</th>
+                  <th class="py-3 px-4">Descripción</th>
+                  <th class="py-3 px-4">Usuario</th>
+                  <th class="py-3 px-4">IP</th>
+                </tr>
+              </thead>
+              <tbody id="tabla-auditoria-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Panel 4: Actividad y Horas de Sesión (Exclusivo Root) -->
+        <div id="panel-sesiones-root" class="hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4 root-only">
+          <div>
+            <h3 class="text-base font-bold text-purple-900 flex items-center gap-2">
+              <i class="fa-solid fa-user-clock text-purple-600"></i> Registro de Tiempo Activo por Usuario (Día)
+            </h3>
+            <p class="text-xs text-slate-500">Mide las horas activas sin mostrar un reloj al usuario</p>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs text-slate-700">
+              <thead class="bg-purple-50 border-b border-purple-100 text-[11px] font-bold text-purple-900 uppercase tracking-wider">
+                <tr>
+                  <th class="py-3 px-4">Fecha</th>
+                  <th class="py-3 px-4">Usuario</th>
+                  <th class="py-3 px-4">Rol</th>
+                  <th class="py-3 px-4">Horas Activo</th>
+                  <th class="py-3 px-4">Inicio Sesión</th>
+                  <th class="py-3 px-4">Última Actividad</th>
+                </tr>
+              </thead>
+              <tbody id="tabla-sesiones-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+      <!-- ==============================================================================
+           VISTA 5.5: TRASLADO POR LOTE (Reubicación Masiva de Bienes)
+           admin-only: solo visible para administrador y root
+           ============================================================================== -->
+      <div id="view-traslado" class="hidden space-y-4 max-w-4xl mx-auto overflow-x-hidden">
+
+        <!-- Flecha de retroceso y etiqueta responsiva -->
+        <div class="flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
+          <button onclick="navegarA('dashboard')" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-orange-600 bg-white border border-slate-200 px-3 py-2 rounded-xl shadow-xs transition">
+            <i class="fa-solid fa-arrow-left"></i> Volver al Inicio
+          </button>
+          <span class="text-xs bg-purple-100 text-purple-700 font-bold px-2.5 py-1 rounded-lg flex items-center gap-1.5 whitespace-nowrap">
+            <i class="fa-solid fa-truck-ramp-box"></i> Traslado por Lote
+          </span>
+        </div>
+
+        <!-- Paso 1: Agregar bienes al lote (100% responsivo) -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs overflow-hidden">
+          <h3 class="text-sm font-bold text-slate-900 mb-1 flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-orange-600 text-white text-xs font-black flex items-center justify-center flex-shrink-0">1</span>
+            Cargar bienes al lote
+          </h3>
+          <p class="text-xs text-slate-500 mb-3 sm:ml-8">Ingrese el Número de Bien o escanéelo para agregarlo al lote de traslado.</p>
+
+          <div class="flex flex-col sm:flex-row gap-2 sm:ml-8">
+            <input type="text" id="traslado-input-bien" placeholder="Ej: 480929 o BN-2024-00120"
+              class="w-full flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold uppercase focus:ring-2 focus:ring-orange-500 focus:outline-none"
+              onkeydown="if(event.key==='Enter'){event.preventDefault();agregarBienALote();}">
+            <div class="flex gap-2 w-full sm:w-auto">
+              <button onclick="agregarBienALote()" class="flex-1 sm:flex-initial py-2.5 px-4 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap">
+                <i class="fa-solid fa-plus"></i> Agregar
+              </button>
+              <button onclick="iniciarOcrParaContexto('traslado');" title="Escanear etiqueta física para lote"
+                class="py-2.5 px-3.5 bg-slate-100 hover:bg-orange-50 border border-slate-200 hover:border-orange-400 text-slate-700 hover:text-orange-600 text-xs font-bold rounded-xl transition flex items-center justify-center">
+                <i class="fa-solid fa-camera text-base"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lista de bienes en el lote con selección de estado masivo e individual -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div class="p-4 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <h4 class="text-xs font-bold text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-list-check text-orange-600"></i>
+              Bienes en el lote: <span id="traslado-contador" class="font-black text-orange-600">0</span>
+            </h4>
+
+            <!-- Opciones Rápidas de Estado Masivo (Mutuamente excluyentes o desmarcables) -->
+            <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl flex-wrap">
+              <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Estado masivo:</span>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-bold text-emerald-700 hover:text-emerald-800">
+                <input type="checkbox" id="check-traslado-todos-operativos" onchange="toggleEstadoMasivoTraslado('OPERATIVO')"
+                  class="rounded text-emerald-600 focus:ring-emerald-500 w-3.5 h-3.5">
+                Dejar todos operativos
+              </label>
+              <span class="text-slate-300">|</span>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-bold text-amber-700 hover:text-amber-800">
+                <input type="checkbox" id="check-traslado-todos-inoperativos" onchange="toggleEstadoMasivoTraslado('INOPERATIVO')"
+                  class="rounded text-amber-600 focus:ring-amber-500 w-3.5 h-3.5">
+                Dejar todos inoperativos
+              </label>
+            </div>
+
+            <button onclick="limpiarLoteTraslado()" class="text-[11px] text-red-500 hover:text-red-700 font-semibold transition flex items-center gap-1">
+              <i class="fa-solid fa-trash-can"></i> Vaciar lote
+            </button>
+          </div>
+          <div id="traslado-lista-bienes" class="divide-y divide-slate-100 max-h-80 overflow-y-auto">
+            <p class="text-xs text-slate-400 text-center py-6">Aún no hay bienes en el lote. Agréguelos arriba.</p>
+          </div>
+        </div>
+
+        <!-- Paso 2: Elegir área de destino -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs overflow-hidden">
+          <h3 class="text-sm font-bold text-slate-900 mb-1 flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-orange-600 text-white text-xs font-black flex items-center justify-center flex-shrink-0">2</span>
+            Área de destino del traslado
+          </h3>
+          <p class="text-xs text-slate-500 mb-3 sm:ml-8">Seleccione la unidad de trabajo o departamento al que se reubicarán todos los bienes del lote.</p>
+
+          <div class="sm:ml-8 flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+            <div class="flex-1 min-w-0">
+              <select id="traslado-area-destino" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold uppercase focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                <option value="">-- Seleccione área de destino --</option>
+              </select>
+            </div>
+            <button onclick="abrirModalCrearArea('traslado')" class="py-2.5 px-3.5 bg-slate-100 hover:bg-orange-50 border border-slate-200 text-orange-600 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1 whitespace-nowrap">
+              <i class="fa-solid fa-plus"></i> Nueva área
+            </button>
+          </div>
+        </div>
+
+        <!-- Paso 3: Asignar nuevo Responsable de Uso / Custodio -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs overflow-hidden">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-1">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-orange-600 text-white text-xs font-black flex items-center justify-center flex-shrink-0">3</span>
+              Responsable de uso (Custodio) de los bienes
+            </h3>
+            <!-- Opciones rápidas de responsable -->
+            <div class="flex items-center gap-1.5 text-xs sm:ml-auto">
+              <button type="button" onclick="fijarOpcionResponsableTraslado('CONSERVAR')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold rounded-lg transition" title="Mantener el custodio actual que tiene cada bien">
+                Conservar actuales
+              </button>
+              <button type="button" onclick="fijarOpcionResponsableTraslado('SIN_RESPONSABLE')" class="px-2.5 py-1 bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-800 text-[11px] font-bold rounded-lg transition" title="Dejar los bienes sin custodio asignado">
+                Dejar sin custodio
+              </button>
+            </div>
+          </div>
+          <p class="text-xs text-slate-500 mb-3 sm:ml-8">Seleccione un responsable existente o escriba el nombre del nuevo funcionario custodio.</p>
+
+          <div class="sm:ml-8 space-y-2">
+            <div class="flex flex-col sm:flex-row gap-2">
+              <div class="flex-1 relative">
+                <input type="text" id="traslado-responsable-input" list="datalist-traslado-responsables"
+                  placeholder="Ej: Lic. Roberto Castillo (o elija una opción al lado)"
+                  class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-orange-500 focus:outline-none"
+                  oninput="actualizarTextoResumenResponsable()">
+                <datalist id="datalist-traslado-responsables">
+                  <!-- Se puebla dinámicamente con los responsables del sistema -->
+                </datalist>
+              </div>
+              <select id="traslado-responsable-select" onchange="seleccionarResponsableDesdeDropdown(this.value)"
+                class="sm:w-64 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                <option value="__CONSERVAR__">-- Conservar custodios actuales --</option>
+                <option value="__SIN_RESPONSABLE__">-- Dejar sin custodio asignado --</option>
+              </select>
+            </div>
+            <p id="traslado-responsable-resumen" class="text-[11px] text-slate-400">
+              <i class="fa-solid fa-circle-info text-orange-500"></i> Por defecto se conservará el responsable de uso original de cada bien trasladado.
+            </p>
+          </div>
+        </div>
+
+        <!-- Botón de Continuar / Confirmar Traslado -->
+        <div class="pt-2 flex justify-end">
+          <button onclick="confirmarTrasladoLote()"
+            class="w-full sm:w-auto py-3 px-6 bg-gradient-to-r from-orange-600 to-orange-500 hover:from-orange-700 hover:to-orange-600 text-white text-xs sm:text-sm font-bold rounded-2xl shadow-md transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-truck-ramp-box"></i> Revisar y Confirmar Traslado
+          </button>
+        </div>
+
+      </div>
+    </main>
+
+    <!-- Barra de Navegación Móvil Inferior (SOLO ÍCONOS en Móvil) -->
+    <nav id="mobile-nav" class="sm:hidden bg-white border-t border-slate-200 fixed bottom-0 inset-x-0 z-30 flex justify-around items-center py-2.5 px-2 shadow-lg">
+      <button onclick="navegarA('dashboard')" id="mobile-nav-dashboard" class="mobile-nav-btn p-2 text-orange-600 transition" title="Dashboard">
+        <i class="fa-solid fa-chart-pie text-xl"></i>
+      </button>
+      <button onclick="navegarA('inventario')" id="mobile-nav-inventario" class="mobile-nav-btn p-2 text-slate-400 hover:text-slate-600 transition" title="Base de Datos">
+        <i class="fa-solid fa-boxes-stacked text-xl"></i>
+      </button>
+      <button onclick="navegarA('qr')" id="mobile-nav-qr" class="mobile-nav-btn p-2.5 -mt-4 bg-orange-600 hover:bg-orange-700 text-white rounded-full shadow-lg border-2 border-white transition" title="Escanear">
+        <i class="fa-solid fa-barcode text-xl"></i>
+      </button>
+      <!-- Traslado por Lote en Móvil (Visible para Administrador y Root, solo ícono) -->
+      <button onclick="navegarA('traslado')" id="mobile-nav-traslado" class="mobile-nav-btn admin-only hidden p-2 text-slate-400 hover:text-purple-600 transition" title="Traslado por Lote">
+        <i class="fa-solid fa-truck-ramp-box text-xl"></i>
+      </button>
+      <button onclick="navegarA('desincorporar')" id="mobile-nav-desincorporar" class="mobile-nav-btn admin-only hidden p-2 text-slate-400 hover:text-red-600 transition" title="Desincorporar">
+        <i class="fa-solid fa-trash-can-arrow-up text-xl"></i>
+      </button>
+      <button onclick="navegarA('usuarios')" id="mobile-nav-usuarios" class="mobile-nav-btn admin-only hidden p-2 text-slate-400 hover:text-purple-600 transition" title="Gestión">
+        <i class="fa-solid fa-shield-halved text-xl"></i>
+      </button>
+    </nav>
+
+  </div>
+
+  <!-- ==============================================================================
+       6. MODALES DEL SISTEMA
+       ============================================================================== -->
+
+  <!-- MODAL ESTÉTICO: BUSCAR BIEN (2 OPCIONES CLARAS: N° BIEN O ESCANEAR QR) -->
+  <div id="modal-buscar-bien-estetico" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center text-sm font-bold">
+            <i class="fa-solid fa-magnifying-glass"></i>
+          </div>
+          <h3 class="text-base font-bold text-slate-900">Buscar Bien Mueble</h3>
+        </div>
+        <button onclick="cerrarModalBuscarBienEstetico()" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <!-- Opción 1: Buscar por Número de Bien -->
+        <div class="space-y-2">
+          <label class="block text-xs font-bold text-slate-700">1. Ingrese el Número de Bien Público:</label>
+          <div class="relative">
+            <input type="text" id="modal-search-input" placeholder="Ej: 480929 o BN-2024-00101"
+              class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs uppercase font-semibold focus:ring-2 focus:ring-orange-500 focus:outline-none">
+          </div>
+          <button onclick="ejecutarBusquedaEstetica()" class="w-full py-2.5 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-magnifying-glass"></i> Consultar Ficha
+          </button>
+        </div>
+
+        <div class="relative flex py-1 items-center">
+          <div class="flex-grow border-t border-slate-200"></div>
+          <span class="flex-shrink mx-3 text-slate-400 text-[10px] font-bold uppercase tracking-wider">o también</span>
+          <div class="flex-grow border-t border-slate-200"></div>
+        </div>
+
+        <!-- Opción 2: Escanear Código de Barras con Cámara -->
+        <button onclick="cerrarModalBuscarBienEstetico(); iniciarOcrParaContexto('buscar');" class="w-full py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-barcode"></i> 2. Escanear Código de Barras
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ASOCIAR CON OTRO BIEN (Nivel 2 - Apilado sobre Creación/Edición z-[65]) -->
+  <div id="modal-asociar-bien" class="fixed inset-0 z-[65] hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-purple-100 animate-in fade-in zoom-in-95">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+        <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-link text-purple-600"></i> Asociar con Otro Bien
+        </h3>
+        <button onclick="cerrarModalAsociarBien()" class="text-slate-400 hover:text-slate-600">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-600 mb-3">
+        Ingrese el <strong>Número de Bien Público</strong> del equipo principal (ej: el CPU de un mouse o teclado):
+      </p>
+      <input type="text" id="asociar-target-bien" placeholder="Ej: BN-2024-00101" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs uppercase font-bold focus:ring-2 focus:ring-purple-500 mb-3">
+      <div class="flex gap-2">
+        <button onclick="cerrarModalAsociarBien()" class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">Cancelar</button>
+        <button onclick="ejecutarAsociacionBien()" class="flex-1 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded-xl shadow-md transition">Vincular y Rellenar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CREAR NUEVA ÁREA DINÁMICA (Nivel 2 - Apilado sobre Creación/Edición z-[65]) -->
+  <div id="modal-crear-area" class="fixed inset-0 z-[65] hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+        <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-location-dot text-orange-600"></i> Añadir Nueva Área
+        </h3>
+        <button onclick="cerrarModalCrearArea()" class="text-slate-400 hover:text-slate-600">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <form onsubmit="guardarNuevaArea(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Nombre del Área (Unidad de Trabajo) <span class="text-red-500">*</span></label>
+          <input type="text" id="nueva-area-nombre" required placeholder="Ej: AUDITORIA, ARCHIVO" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold uppercase focus:ring-2 focus:ring-orange-500">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Descripción (Opcional)</label>
+          <input type="text" id="nueva-area-desc" placeholder="Detalles de ubicación o piso" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="cerrarModalCrearArea()" class="flex-1 py-2 bg-slate-100 text-slate-700 text-xs font-bold rounded-xl">Cancelar</button>
+          <button type="submit" class="flex-1 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl shadow-md">Guardar Área</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: EDITAR / UNIFICAR RESPONSABLE DE USO (CUSTODIO) -->
+  <div id="modal-editar-responsable" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+        <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-user-pen text-orange-600"></i> Editar / Unificar Responsable
+        </h3>
+        <button onclick="cerrarModalEditarResponsable()" class="text-slate-400 hover:text-slate-600">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <form onsubmit="guardarEdicionResponsable(event)" class="space-y-3">
+        <input type="hidden" id="edit-resp-original">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Nombre Actual del Custodio</label>
+          <input type="text" id="edit-resp-actual-display" disabled class="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-600">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Nuevo Nombre Corregido <span class="text-red-500">*</span></label>
+          <input type="text" id="edit-resp-nuevo" required placeholder="Ej: Lic. Carlos Pérez" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:ring-2 focus:ring-orange-500">
+        </div>
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-2.5 text-[11px] text-blue-800 flex items-start gap-2">
+          <i class="fa-solid fa-circle-info text-blue-600 mt-0.5"></i>
+          <span>Si el nuevo nombre coincide con otro custodio ya registrado, el sistema te solicitará confirmación para unificar todos los bienes bajo ese custodio.</span>
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="cerrarModalEditarResponsable()" class="flex-1 py-2 bg-slate-100 text-slate-700 text-xs font-bold rounded-xl">Cancelar</button>
+          <button type="submit" class="flex-1 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl shadow-md">Guardar Cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: REGISTRAR NUEVO RESPONSABLE -->
+  <div id="modal-crear-responsable" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+        <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-user-plus text-orange-600"></i> Añadir Nuevo Responsable
+        </h3>
+        <button onclick="cerrarModalCrearResponsable()" class="text-slate-400 hover:text-slate-600">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <form onsubmit="guardarNuevoResponsable(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Nombre Completo y Cargo <span class="text-red-500">*</span></label>
+          <input type="text" id="nuevo-resp-nombre" required placeholder="Ej: Ing. Juan Pérez" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:ring-2 focus:ring-orange-500">
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="cerrarModalCrearResponsable()" class="flex-1 py-2 bg-slate-100 text-slate-700 text-xs font-bold rounded-xl">Cancelar</button>
+          <button type="submit" class="flex-1 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl shadow-md">Registrar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: EDITAR / RENOMBRAR ÁREA -->
+  <div id="modal-editar-area" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+        <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-pen-to-square text-orange-600"></i> Editar Nombre de Área
+        </h3>
+        <button onclick="cerrarModalEditarArea()" class="text-slate-400 hover:text-slate-600">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <form onsubmit="guardarEdicionArea(event)" class="space-y-3">
+        <input type="hidden" id="edit-area-original">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Nombre Actual</label>
+          <input type="text" id="edit-area-actual-display" disabled class="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-600">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Nuevo Nombre del Área <span class="text-red-500">*</span></label>
+          <input type="text" id="edit-area-nuevo" required placeholder="Ej: COORDINACION DE ADMINISTRACION" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold uppercase text-slate-900 focus:ring-2 focus:ring-orange-500">
+        </div>
+        <p class="text-[11px] text-slate-500">Al renombrar el área, todos los bienes vinculados se actualizarán automáticamente a la nueva dependencia.</p>
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="cerrarModalEditarArea()" class="flex-1 py-2 bg-slate-100 text-slate-700 text-xs font-bold rounded-xl">Cancelar</button>
+          <button type="submit" class="flex-1 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl shadow-md">Guardar Área</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: FICHA DETALLADA Y EDICIÓN CONSCIENTE DEL BIEN -->
+  <div id="modal-detalle-bien" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-100 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2">
+          <span id="detalle-badge-estado" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-700">
+            OPERATIVO
+          </span>
+          <h3 id="detalle-titulo" class="text-base font-bold text-slate-900">Ficha del Bien Mueble</h3>
+        </div>
+        <div class="flex items-center gap-2">
+          <!-- Botón Asociar con otro bien -->
+          <button type="button" onclick="abrirModalAsociarBien('edit')" class="py-1 px-2.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-xl text-xs font-bold transition flex items-center gap-1" title="Asociar periférico o vincular">
+            <i class="fa-solid fa-link"></i> Asociar
+          </button>
+          <!-- Botón Lápiz para habilitar Edición Consciente -->
+          <button id="btn-habilitar-edicion" onclick="activarModoEdicionConsciente()" class="p-2 text-slate-400 hover:text-orange-600 rounded-xl hover:bg-orange-50 transition" title="Editar campos del bien">
+            <i class="fa-solid fa-pencil"></i>
+          </button>
+          <button onclick="cerrarModalDetalle()" class="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Cintillo visual de Modo Edición Activo -->
+      <div id="cintillo-modo-edicion" class="hidden mt-3 bg-orange-50 border border-orange-200 text-orange-800 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-2 shadow-xs">
+        <i class="fa-solid fa-pencil text-orange-600 text-sm"></i>
+        <span>Modo edición activo — Puedes modificar los campos y confirmar con Guardar</span>
+      </div>
+
+      <div class="flex-1 overflow-y-auto py-4 space-y-4 pr-1">
+        
+        <!-- Banderas de Inconsistencia detectadas en Excel -->
+        <div id="detalle-inconsistencias-box" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs text-amber-800 space-y-1">
+          <p class="font-bold flex items-center gap-1.5"><i class="fa-solid fa-triangle-exclamation"></i> Alertas de importación:</p>
+          <ul id="detalle-inconsistencias-lista" class="list-disc list-inside text-[11px] space-y-0.5"></ul>
+        </div>
+
+        <form id="form-edicion-bien" onsubmit="guardarEdicionConsciente(event)" class="space-y-3">
+          <input type="hidden" id="edit-bien-id">
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Bien Público</label>
+              <input type="text" id="edit-bien-publico" disabled class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Código de Etiqueta</label>
+              <input type="text" id="edit-codigo-qr" disabled class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs uppercase font-medium">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Descripción</label>
+            <input type="text" id="edit-descripcion" disabled class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium">
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <!-- PASO 1: Categoría General -->
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Clasificación</label>
+              <select id="edit-categoria-general" disabled onchange="actualizarSubcategoriasEdit()"
+                class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium disabled:opacity-70">
+                <option value="">-- Categoría General --</option>
+              </select>
+            </div>
+            <!-- PASO 2: Subcategoría -->
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Subclasificación</label>
+              <select id="edit-sudebip" disabled
+                class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium disabled:opacity-70">
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Marca</label>
+              <input type="text" id="edit-marca" disabled class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Modelo</label>
+              <input type="text" id="edit-modelo" disabled class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Serial</label>
+              <input type="text" id="edit-serial" disabled class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Color</label>
+              <input type="text" id="edit-color" disabled class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Costo (USD/BS)</label>
+              <input type="number" step="0.01" id="edit-costo" disabled class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Estado</label>
+              <select id="edit-estado" disabled class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800">
+                <option value="OPERATIVO">OPERATIVO</option>
+                <option value="INOPERATIVO">INOPERATIVO</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Unidad de Trabajo (Área)</label>
+              <select id="edit-unidad-trabajo" disabled onchange="manejarCambioAreaSelect(this, 'edit')" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold uppercase"></select>
+            </div>
+          </div>
+
+          <!-- Responsable con sugerencias de responsables existentes -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Responsable de Uso</label>
+            <input type="text" id="edit-responsable" disabled list="lista-responsables-sugeridos"
+              placeholder="Nombre del funcionario asignado"
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Observaciones</label>
+            <textarea id="edit-observaciones" rows="2" disabled class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium"></textarea>
+          </div>
+
+          <!-- Botones de Acción Consciente: Guardar / Cancelar -->
+          <div id="botones-edicion-consciente" class="hidden pt-2 flex justify-end gap-2 border-t border-slate-100">
+            <button type="button" onclick="cancelarEdicionConsciente()" class="py-2 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+              Cancelar
+            </button>
+            <button type="submit" class="py-2 px-5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl shadow-md transition flex items-center gap-1.5">
+              <i class="fa-solid fa-floppy-disk"></i> Guardar Cambios
+            </button>
+          </div>
+        </form>
+
+        <!-- Elementos Periféricos Asociados con el MISMO Bien Público -->
+        <div id="seccion-asociados" class="hidden bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-2">
+          <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+            <i class="fa-solid fa-link text-purple-600"></i> Periféricos / Equipos con mismo Bien Público:
+          </h4>
+          <div id="lista-asociados" class="space-y-1.5 text-xs text-slate-600"></div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: REGISTRO DE NUEVO BIEN (ALTA CON O SIN QR) -->
+  <div id="modal-nuevo-bien" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-100 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-plus text-orange-600"></i> Alta de Nuevo Bien Mueble
+        </h3>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="abrirModalAsociarBien('nuevo')" class="py-1 px-2.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-xl text-xs font-bold transition flex items-center gap-1" title="Asociar periférico o autorellenar con equipo existente">
+            <i class="fa-solid fa-link"></i> Asociar con otro bien
+          </button>
+          <button onclick="cerrarModalNuevoBien()" class="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+      </div>
+
+      <form id="form-nuevo-bien" onsubmit="guardarNuevoBien(event)" class="flex-1 overflow-y-auto py-4 space-y-3 pr-1">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Número de Bien Público <span class="text-red-500">*</span></label>
+            <input type="text" id="nuevo-bien-publico" required placeholder="Ej: BN-2024-00120"
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold uppercase focus:ring-2 focus:ring-orange-500">
+            <span class="text-[10px] text-slate-400">Puede repetirse si es periférico de este equipo</span>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Código de Etiqueta (Opcional)</label>
+            <input type="text" id="nuevo-codigo-qr" placeholder="Ej: 480929 (Puede asignarse después)"
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs uppercase focus:ring-2 focus:ring-orange-500">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Descripción del Bien <span class="text-red-500">*</span></label>
+          <input type="text" id="nuevo-descripcion" required placeholder="Ej: Computador de escritorio todo en uno con periféricos"
+            class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-orange-500">
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <!-- PASO 1: Categoría General de Clasificación -->
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Clasificación <span class="text-red-500">*</span></label>
+            <select id="nuevo-categoria-general" onchange="actualizarSubcategoriasNuevo()" required
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-orange-500">
+              <option value="">-- Categoría General --</option>
+            </select>
+          </div>
+          <!-- PASO 2: Subcategoría (habilitada solo tras elegir categoría general) -->
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Subclasificación <span class="text-red-500">*</span></label>
+            <select id="nuevo-sudebip" required disabled
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-orange-500 disabled:opacity-50 disabled:cursor-not-allowed">
+              <option value="">-- Seleccione categoría primero --</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Marca <span class="text-red-500">*</span></label>
+            <input type="text" id="nuevo-marca" required placeholder="Ej: Lenovo" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-orange-500">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Modelo <span class="text-red-500">*</span></label>
+            <input type="text" id="nuevo-modelo" required placeholder="Ej: ThinkCentre M70" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-orange-500">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Serial <span class="text-red-500">*</span></label>
+            <input type="text" id="nuevo-serial" required placeholder="Ej: SN-44912 o NO POSEE" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-orange-500">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Color</label>
+            <input type="text" id="nuevo-color" placeholder="Ej: Negro" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-orange-500">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Costo (USD/BS)</label>
+            <input type="number" step="0.01" id="nuevo-costo" placeholder="0.00" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-orange-500">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Estado Institucional <span class="text-red-500">*</span></label>
+            <select id="nuevo-estado" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:ring-2 focus:ring-orange-500">
+              <option value="OPERATIVO">OPERATIVO</option>
+              <option value="INOPERATIVO">INOPERATIVO</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Unidad de Trabajo (Área)</label>
+            <select id="nuevo-unidad-trabajo" onchange="manejarCambioAreaSelect(this, 'nuevo')" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold uppercase focus:ring-2 focus:ring-orange-500"></select>
+          </div>
+        </div>
+
+        <!-- Responsable: escritura libre + sugerencias de responsables existentes -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Responsable / Custodio de Uso</label>
+          <input type="text" id="nuevo-responsable" list="lista-responsables-sugeridos"
+            placeholder="Nombre del funcionario asignado (o escriba uno nuevo)"
+            class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-orange-500">
+          <datalist id="lista-responsables-sugeridos"></datalist>
+          <p class="text-[10px] text-slate-400 mt-0.5">Puede elegir de la lista o escribir un nombre nuevo.</p>
+        </div>
+
+        <div class="flex items-center gap-2 pt-1">
+          <input type="checkbox" id="nuevo-es-periferico" class="w-4 h-4 text-orange-600 rounded">
+          <label for="nuevo-es-periferico" class="text-xs font-semibold text-slate-700">Es un periférico asociado (mouse, teclado, etc.)</label>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+          <button type="button" onclick="cerrarModalNuevoBien()" class="py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+            Cancelar
+          </button>
+          <button type="submit" class="py-2.5 px-5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl shadow-md transition">
+            Registrar Bien
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: GESTIÓN DUAL DE PLANTILLAS INSTITUCIONALES (OPERATIVOS E INOPERATIVOS - FORMATO CARACAS) -->
+  <div id="modal-plantilla-institucional" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+        <div>
+          <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-file-contract text-orange-600"></i> Plantillas Institucionales (Caracas)
+          </h3>
+          <p class="text-xs text-slate-500">Estructura oficial de 12 columnas para exportación de bienes</p>
+        </div>
+        <button onclick="cerrarModalPlantillaInstitucional()" class="text-slate-400 hover:text-slate-600">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Selector de Pestañas: Operativos / Inoperativos -->
+      <div class="flex border-b border-slate-200 mb-4">
+        <button id="tab-plantilla-operativos" onclick="cambiarTabPlantilla('OPERATIVO')" class="flex-1 py-2 text-xs font-bold border-b-2 border-emerald-600 text-emerald-700 transition flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-circle-check text-emerald-500"></i> Bienes Operativos
+        </button>
+        <button id="tab-plantilla-inoperativos" onclick="cambiarTabPlantilla('INOPERATIVO')" class="flex-1 py-2 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-triangle-exclamation text-amber-500"></i> Bienes Inoperativos
+        </button>
+      </div>
+
+      <!-- Vista de Detalle de Plantilla Activa -->
+      <div class="space-y-4">
+        <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 text-xs">
+          <div class="flex items-center justify-between mb-2">
+            <p class="font-bold text-slate-800">
+              Plantilla: <span id="plantilla-activa-nombre" class="text-orange-600 font-semibold">Cargando...</span>
+            </p>
+            <span id="plantilla-activa-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">ACTIVA</span>
+          </div>
+          <p class="text-[11px] text-slate-500 mb-2">Estructura de columnas institucionales registradas:</p>
+          <div id="plantilla-columnas-lista" class="flex flex-wrap gap-1 max-h-36 overflow-y-auto p-1 bg-white rounded-xl border border-slate-200"></div>
+          <p id="plantilla-activa-actualizado" class="text-[10px] text-slate-400 mt-2 text-right"></p>
+        </div>
+
+        <!-- Formulario para cargar o actualizar la plantilla seleccionada -->
+        <form id="form-subir-plantilla-tab" onsubmit="guardarPlantillaTabActual(event)" class="space-y-3 pt-3 border-t border-slate-100">
+          <p class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+            <i class="fa-solid fa-upload text-orange-600"></i>
+            <span id="label-subir-plantilla-tab">Subir nueva plantilla oficial (.xls / .xlsx):</span>
+          </p>
+          <input type="file" id="input-archivo-plantilla-tab" accept=".xlsx, .xls" required class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-orange-50 file:text-orange-700 hover:file:bg-orange-100">
+          <button type="submit" id="btn-submit-plantilla-tab" class="w-full py-2.5 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-cloud-arrow-up"></i> Guardar Plantilla
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL RÁPIDO: IMPORTAR PLANTILLA ESPECÍFICA (DIRECTO DESDE EL MENÚ) -->
+  <div id="modal-subir-plantilla-directa" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+        <div>
+          <h3 id="modal-directa-titulo" class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-file-import text-orange-600"></i> Importar Plantilla
+          </h3>
+          <p id="modal-directa-subtitulo" class="text-xs text-slate-500">Cargar formato institucional (.xls / .xlsx)</p>
+        </div>
+        <button onclick="cerrarModalSubirPlantillaDirecta()" class="text-slate-400 hover:text-slate-600">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <form id="form-subir-plantilla-directa" onsubmit="ejecutarSubidaPlantillaDirecta(event)" class="space-y-4">
+        <input type="hidden" id="input-directa-tipo" value="OPERATIVO">
+        <div class="p-4 border-2 border-dashed border-slate-200 hover:border-orange-500 rounded-2xl transition bg-slate-50 text-center">
+          <i class="fa-solid fa-file-excel text-3xl text-emerald-600 mb-2"></i>
+          <p class="text-xs text-slate-600 mb-2">Seleccione el archivo institucional (.xls o .xlsx)</p>
+          <input type="file" id="input-archivo-plantilla-directa" accept=".xlsx, .xls" required class="w-full text-xs text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-200 file:text-slate-700">
+        </div>
+
+        <div class="flex gap-2">
+          <button type="button" onclick="cerrarModalSubirPlantillaDirecta()" class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+            Cancelar
+          </button>
+          <button type="submit" id="btn-submit-plantilla-directa" class="flex-1 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl shadow-md transition">
+            Guardar Plantilla
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==============================================================================
+       MODAL: CONFIGURACIÓN GENERAL DEL SISTEMA (EXCLUSIVO ADMINISTRADOR Y ROOT)
+       Agrupa la Carga de Base de Datos y la Gestión de Plantillas
+       ============================================================================== -->
+  <div id="modal-configuracion" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 my-auto">
+      
+      <!-- Cabecera del Modal de Configuración -->
+      <div class="flex items-center justify-between pb-4 border-b border-slate-100 mb-5">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center text-lg shadow-inner">
+            <i class="fa-solid fa-gear"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Configuración del Sistema</h3>
+            <p class="text-xs text-slate-500">Gestión de base de datos, inventario y plantillas oficiales</p>
+          </div>
+        </div>
+        <button onclick="cerrarModalConfiguracion()" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg transition" title="Cerrar ventana">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Opciones Principales en 2 Bloques -->
+      <div class="space-y-4">
+        
+        <!-- OPCIÓN 1: CARGAR BASE DE DATOS -->
+        <div class="p-4 bg-slate-50 hover:bg-purple-50/40 rounded-2xl border border-slate-200 transition">
+          <div class="flex items-start gap-3">
+            <div class="w-9 h-9 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-base shrink-0 mt-0.5">
+              <i class="fa-solid fa-database"></i>
+            </div>
+            <div class="flex-1">
+              <h4 class="text-xs font-bold text-slate-900">Cargar Base de Datos</h4>
+              <p class="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                Importe el archivo institucional (.xls o .xlsx). Puede elegir entre <strong>Actualizar existentes</strong> o <strong>Reemplazar la tabla</strong> completa asegurando la persistencia y visualización inmediata en el inventario.
+              </p>
+              <div class="mt-3">
+                <button onclick="cerrarModalConfiguracion(); abrirModalImportarExcel();" class="py-2 px-3.5 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center gap-2">
+                  <i class="fa-solid fa-file-import"></i> Abrir Carga de Base de Datos
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- OPCIÓN 2: GESTIÓN DE PLANTILLAS Y REPORTES OFICIALES -->
+        <div class="p-4 bg-slate-50 hover:bg-orange-50/40 rounded-2xl border border-slate-200 transition">
+          <div class="flex items-start gap-3">
+            <div class="w-9 h-9 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center text-base shrink-0 mt-0.5">
+              <i class="fa-solid fa-file-contract"></i>
+            </div>
+            <div class="flex-1">
+              <h4 class="text-xs font-bold text-slate-900">Plantillas Oficiales</h4>
+              <p class="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                Gestione e importe las plantillas maestras para <strong>Bienes Operativos</strong> y <strong>Bienes No Operativos</strong>. Las exportaciones respetan fielmente la estructura por <code>UNIDAD DE TRABAJO</code> y totales <code>VAN</code>.
+              </p>
+              <div class="mt-3 flex flex-wrap gap-2">
+                <button onclick="cerrarModalConfiguracion(); abrirModalSubirPlantillaDirecta('OPERATIVO');" class="py-2 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs rounded-xl transition flex items-center gap-1.5 shadow-xs">
+                  <i class="fa-solid fa-file-circle-check text-emerald-600"></i> Plantilla Operativos
+                </button>
+                <button onclick="cerrarModalConfiguracion(); abrirModalSubirPlantillaDirecta('INOPERATIVO');" class="py-2 px-3 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 font-bold text-xs rounded-xl transition flex items-center gap-1.5 shadow-xs">
+                  <i class="fa-solid fa-file-circle-exclamation text-amber-600"></i> Plantilla Inoperativos
+                </button>
+                <button onclick="cerrarModalConfiguracion(); abrirModalMaestroPlantillas();" class="py-2 px-3 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 font-bold text-xs rounded-xl transition flex items-center gap-1.5 shadow-xs">
+                  <i class="fa-solid fa-pen-to-square text-purple-600"></i> Maestro de Plantilla (Caracas)
+                </button>
+                <button onclick="cerrarModalConfiguracion(); abrirModalPlantillaInstitucional();" class="py-2 px-3 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-bold text-xs rounded-xl transition flex items-center gap-1.5 shadow-xs">
+                  <i class="fa-solid fa-sliders text-orange-600"></i> Ver Activas
+                </button>
+              </div>
+
+              <!-- Descargas de Exportación Oficial -->
+              <div class="mt-3 pt-3 border-t border-slate-200/70 flex flex-wrap items-center gap-2">
+                <span class="text-[10px] uppercase font-bold text-slate-400">Exportar Reportes:</span>
+                <button onclick="cerrarModalConfiguracion(); solicitarExportacionConNombre('operativos');" class="py-1 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] rounded-lg shadow-xs transition flex items-center gap-1">
+                  <i class="fa-solid fa-file-excel"></i> Operativos (.xlsx)
+                </button>
+                <button onclick="cerrarModalConfiguracion(); solicitarExportacionConNombre('inoperativos');" class="py-1 px-2.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] rounded-lg shadow-xs transition flex items-center gap-1">
+                  <i class="fa-solid fa-file-excel"></i> Inoperativos (.xlsx)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Pie del Modal -->
+      <div class="mt-5 pt-3 border-t border-slate-100 flex justify-end">
+        <button onclick="cerrarModalConfiguracion()" class="py-2 px-5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition">
+          Cerrar
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MODAL: CARGAR BASE DE DATOS (CON ELECCIÓN EXPLÍCITA DE ACTUALIZAR O REEMPLAZAR) -->
+  <div id="modal-importar-excel" class="fixed inset-0 z-[60] hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 text-center animate-in fade-in zoom-in-95">
+      <div class="w-12 h-12 mx-auto mb-3 bg-purple-100 rounded-2xl flex items-center justify-center text-purple-600 text-xl shadow-inner">
+        <i class="fa-solid fa-file-excel"></i>
+      </div>
+      <h3 class="text-base font-bold text-slate-900">Cargar Base de Datos Institucional</h3>
+      <p class="text-xs text-slate-500 mt-1">Cargue el archivo institucional (.xls o .xlsx) y elija el modo de sincronización:</p>
+
+      <div class="mt-4 p-4 border-2 border-dashed border-slate-200 hover:border-purple-500 rounded-2xl transition bg-slate-50">
+        <input type="file" id="input-excel-file" accept=".xlsx, .xls" class="w-full text-xs text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-purple-100 file:text-purple-700">
+      </div>
+
+      <!-- Selección de Modo: Actualizar o Reemplazar -->
+      <div class="mt-4 text-left space-y-2">
+        <p class="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Modo de sincronización en Base de Datos:</p>
+        
+        <label class="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 hover:border-orange-400 cursor-pointer bg-slate-50/50 transition">
+          <input type="radio" name="modo-importacion-excel" value="actualizar" checked class="mt-0.5 text-orange-600 focus:ring-orange-500">
+          <div>
+            <p class="text-xs font-bold text-slate-800">Actualizar tabla</p>
+            <p class="text-[10px] text-slate-500">Mantiene los bienes existentes, actualiza modificaciones e inserta nuevos.</p>
+          </div>
+        </label>
+
+        <label class="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 hover:border-red-400 cursor-pointer bg-slate-50/50 transition">
+          <input type="radio" name="modo-importacion-excel" value="reemplazar" class="mt-0.5 text-red-600 focus:ring-red-500">
+          <div>
+            <p class="text-xs font-bold text-red-700">Reemplazar tabla completa</p>
+            <p class="text-[10px] text-slate-500">Sobrescribe el inventario activo e importa la base de datos limpia.</p>
+          </div>
+        </label>
+      </div>
+
+      <div class="mt-5 flex gap-2">
+        <button onclick="cerrarModalImportarExcel()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+          Cancelar
+        </button>
+        <button onclick="procesarCargaExcelConModo()" id="btn-procesar-carga-excel" class="flex-1 py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded-xl shadow-md transition flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-cloud-arrow-up"></i> Cargar Datos
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EXPORTAR REPORTE OFICIAL CON NOMBRE PERSONALIZADO -->
+  <div id="modal-exportar-archivo" class="fixed inset-0 z-[70] hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 sm:p-6 shadow-2xl border border-slate-100 text-center animate-in fade-in zoom-in-95">
+      <div class="w-12 h-12 mx-auto mb-3 bg-emerald-100 rounded-2xl flex items-center justify-center text-emerald-600 text-xl shadow-inner">
+        <i class="fa-solid fa-file-excel"></i>
+      </div>
+      <h3 class="text-base font-bold text-slate-900">Exportar Reporte Caracas</h3>
+      <p id="modal-exportar-subtitulo" class="text-xs text-slate-500 mt-1">Descarga oficial con sumatorias VAN y estructura por Unidad de Trabajo</p>
+
+      <div class="mt-4 text-left">
+        <label class="block text-xs font-bold text-slate-700 mb-1">Nombre del archivo a guardar:</label>
+        <div class="flex items-center">
+          <input type="text" id="input-nombre-archivo-exportar" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-emerald-500">
+        </div>
+        <p class="text-[10px] text-slate-400 mt-1">Formato: Libro de Microsoft Excel (.xlsx)</p>
+      </div>
+
+      <input type="hidden" id="input-tipo-exportar" value="operativos">
+
+      <div class="mt-5 flex gap-2">
+        <button onclick="cerrarModalExportarArchivo()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+          Cancelar
+        </button>
+        <button onclick="ejecutarDescargaReportePersonalizado()" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-md transition flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-download"></i> Descargar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GESTIÓN DE PERFIL PROPIO (FOTO, DATOS Y CAMBIO DE CLAVE CON OJITOS) -->
+  <div id="modal-perfil" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 text-center animate-in fade-in zoom-in-95 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center pb-3 border-b border-slate-100 mb-4">
+        <h3 class="text-base font-bold text-slate-900">Mi Perfil Institucional</h3>
+        <button onclick="cerrarModalPerfil()" class="text-slate-400 hover:text-slate-600">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Avatar con botón de cámara que abre modal de encuadre/reemplazo/eliminación -->
+      <div class="relative w-20 h-20 mx-auto mb-3 cursor-pointer group" onclick="abrirModalFotoPerfil('perfil')" title="Gestionar foto de perfil">
+        <img id="perfil-modal-avatar" src="/img/default-avatar.svg" onerror="this.src='/img/default-avatar.svg'" alt="Foto" class="w-20 h-20 rounded-full object-cover border-2 border-orange-500 shadow-md group-hover:opacity-90 transition">
+        <div class="absolute bottom-0 right-0 w-7 h-7 bg-orange-600 group-hover:bg-orange-700 text-white rounded-full flex items-center justify-center text-xs shadow transition">
+          <i class="fa-solid fa-camera"></i>
+        </div>
+      </div>
+
+      <h4 id="perfil-modal-nombre-disp" class="text-sm font-bold text-slate-900">Nombre Usuario</h4>
+      <p id="perfil-modal-cargo" class="text-xs text-slate-400">Cargo</p>
+      <span id="perfil-modal-rol" class="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-700">TRABAJADOR</span>
+
+      <!-- Formulario de Datos Personales (Nombre y Usuario) -->
+      <form id="form-datos-perfil" onsubmit="guardarDatosPerfil(event)" class="mt-4 pt-3 border-t border-slate-100 text-left space-y-2.5">
+        <p class="text-xs font-bold text-slate-700">Datos Personales:</p>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-500 mb-0.5">Nombre Completo</label>
+          <input type="text" id="perfil-input-nombre" required class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-orange-500">
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-500 mb-0.5">Nombre de Usuario (Login)</label>
+          <input type="text" id="perfil-input-username" required class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:ring-2 focus:ring-orange-500">
+        </div>
+        <button type="submit" class="w-full py-1.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl transition shadow-xs">
+          Guardar Datos
+        </button>
+      </form>
+
+      <!-- Formulario para Cambiar Contraseña Propia (Con Ojito en Ambos Campos) -->
+      <form id="form-cambio-password" onsubmit="guardarCambioPasswordPropia(event)" class="mt-4 pt-3 border-t border-slate-100 text-left space-y-3">
+        <p class="text-xs font-bold text-slate-700">Cambiar Contraseña:</p>
+        <div>
+          <div class="relative">
+            <input type="password" id="perfil-pass-actual" required placeholder="Contraseña actual" class="w-full pl-3 pr-10 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+            <button type="button" onclick="togglePasswordVisibility('perfil-pass-actual', 'eye-perfil-act')" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600">
+              <i id="eye-perfil-act" class="fa-regular fa-eye"></i>
+            </button>
+          </div>
+        </div>
+        <div>
+          <div class="relative">
+            <input type="password" id="perfil-pass-nueva" required placeholder="Nueva contraseña (mín 6 car.)" class="w-full pl-3 pr-10 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+            <button type="button" onclick="togglePasswordVisibility('perfil-pass-nueva', 'eye-perfil-new')" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600">
+              <i id="eye-perfil-new" class="fa-regular fa-eye"></i>
+            </button>
+          </div>
+        </div>
+        <button type="submit" class="w-full py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition">
+          Actualizar Clave
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CREAR NUEVA CUENTA DE USUARIO (ADMINISTRADOR O TRABAJADOR CON FOTO OPCIONAL Y OJITO) -->
+  <div id="modal-crear-usuario" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100">
+      <div class="flex justify-between items-center pb-3 border-b border-slate-100 mb-4">
+        <h3 class="text-base font-bold text-slate-900">Crear Nueva Cuenta</h3>
+        <button onclick="cerrarModalCrearUsuario()" class="text-slate-400 hover:text-slate-600">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <form id="form-crear-usuario" onsubmit="ejecutarCrearUsuario(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre de Usuario <span class="text-red-500">*</span></label>
+          <input type="text" id="nuevo-usr-username" required placeholder="ej: jrodriguez" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre Completo <span class="text-red-500">*</span></label>
+          <input type="text" id="nuevo-usr-nombre" required placeholder="ej: Juan Rodríguez" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Cargo</label>
+          <input type="text" id="nuevo-usr-cargo" required placeholder="ej: Inspector de Bienes" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Rol de Acceso <span class="text-red-500">*</span></label>
+          <select id="nuevo-usr-rol" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800">
+            <option value="trabajador">Trabajador</option>
+            <option value="administrador">Administrador</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Contraseña Inicial <span class="text-red-500">*</span></label>
+          <div class="relative">
+            <input type="password" id="nuevo-usr-password" required placeholder="••••••••" class="w-full pl-3 pr-10 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+            <button type="button" onclick="togglePasswordVisibility('nuevo-usr-password', 'eye-usr-new')" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600">
+              <i id="eye-usr-new" class="fa-regular fa-eye"></i>
+            </button>
+          </div>
+        </div>
+        <!-- Foto de Perfil Opcional -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Foto de Perfil (Opcional)</label>
+          <input type="file" id="nuevo-usr-foto" accept="image/*" class="w-full text-xs text-slate-500">
+        </div>
+        <div class="pt-2 flex gap-2">
+          <button type="button" onclick="cerrarModalCrearUsuario()" class="flex-1 py-2 bg-slate-100 text-slate-700 text-xs font-bold rounded-xl">Cancelar</button>
+          <button type="submit" class="flex-1 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl shadow-md">Crear Cuenta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: RESTABLECER CONTRASEÑA DE UN USUARIO (CON OJITO) -->
+  <div id="modal-reset-pass" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 text-center">
+      <div class="w-12 h-12 mx-auto mb-3 bg-amber-100 rounded-2xl flex items-center justify-center text-amber-600 text-xl">
+        <i class="fa-solid fa-key"></i>
+      </div>
+      <h3 class="text-base font-bold text-slate-900">Restablecer Contraseña</h3>
+      <p class="text-xs text-slate-500 mt-1">Usuario: <strong id="reset-target-nombre" class="text-slate-800"></strong></p>
+
+      <form id="form-reset-password" onsubmit="ejecutarResetPassword(event)" class="mt-4 text-left space-y-3">
+        <input type="hidden" id="reset-target-id">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nueva Contraseña Provisoria</label>
+          <div class="relative">
+            <input type="password" id="reset-nueva-clave" required placeholder="Mínimo 6 caracteres" class="w-full pl-3 pr-10 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+            <button type="button" onclick="togglePasswordVisibility('reset-nueva-clave', 'eye-reset-clave')" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600">
+              <i id="eye-reset-clave" class="fa-regular fa-eye"></i>
+            </button>
+          </div>
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="cerrarModalResetPass()" class="flex-1 py-2 bg-slate-100 text-slate-700 text-xs font-bold rounded-xl">Cancelar</button>
+          <button type="submit" class="flex-1 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl shadow-md">Confirmar Reseteo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: INFORME TABULAR DE BIENES DESINCORPORADOS (CON EXCEL Y PDF FORMAL) -->
+  <div id="modal-informe-desinc" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-5xl w-full p-5 sm:p-6 shadow-2xl border border-slate-100 max-h-[90vh] flex flex-col">
+      <!-- Membrete Exclusivo para Impresión Oficial (PDF / Impresora) -->
+      <div class="print-only mb-4 text-center border-b-2 border-slate-900 pb-3">
+        <h1 class="text-xs font-black uppercase tracking-wider text-slate-900">República Bolivariana de Venezuela</h1>
+        <h2 class="text-[11px] font-bold text-slate-700">Sistema Integral de Gestión de Bienes Muebles Nacionales</h2>
+        <h3 class="text-xs font-black uppercase text-red-700 mt-1">Informe Oficial de Bienes Desincorporados — Histórico de Bajas Patrimoniales</h3>
+        <p class="text-[9px] text-slate-500 mt-0.5">Generado automáticamente bajo acta legal y auditoría patrimonial</p>
+      </div>
+
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 no-print">
+        <div>
+          <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-file-lines text-red-600"></i> Informe de Bienes Desincorporados
+          </h3>
+          <p class="text-xs text-slate-500">Histórico de bajas patrimoniales con acta, justificación y responsables</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="/api/desincorporar/informe/excel" class="py-1.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5">
+            <i class="fa-solid fa-file-excel"></i> Excel (.xlsx)
+          </a>
+          <button onclick="window.print()" class="py-1.5 px-3 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5">
+            <i class="fa-solid fa-print"></i> PDF / Imprimir
+          </button>
+          <button onclick="cerrarModalInformeDesinc()" class="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-y-auto py-4">
+        <table class="w-full text-left text-xs text-slate-700">
+          <thead class="bg-red-50 border-b border-red-100 text-[11px] font-bold text-red-900 uppercase tracking-wider">
+            <tr>
+              <th class="py-2.5 px-2.5">Fecha y Hora</th>
+              <th class="py-2.5 px-2.5">Bien Público</th>
+              <th class="py-2.5 px-2.5">Descripción</th>
+              <th class="py-2.5 px-2.5">Serial</th>
+              <th class="py-2.5 px-2.5">Unidad</th>
+              <th class="py-2.5 px-2.5">Custodio Asignado</th>
+              <th class="py-2.5 px-2.5">Motivo / Justificación</th>
+              <th class="py-2.5 px-2.5">Desincorporado Por</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-informe-desinc-body" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GESTIONAR FOTO DE PERFIL CON RECORTE Y ENCUADRE (Nivel 2 - z-[65]) -->
+  <div id="modal-foto-perfil" class="fixed inset-0 z-[65] hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 text-center animate-in fade-in zoom-in-95">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+        <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-camera text-orange-600"></i> Foto de Perfil
+        </h3>
+        <button onclick="cerrarModalFotoPerfil()" class="text-slate-400 hover:text-slate-600">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Área de Encuadre Circular / Preview -->
+      <div class="relative w-36 h-36 mx-auto mb-4 bg-slate-100 rounded-full overflow-hidden border-4 border-orange-500 shadow-inner flex items-center justify-center">
+        <img id="crop-preview-img" src="/img/default-avatar.svg" class="w-full h-full object-cover transition-transform origin-center" alt="Preview">
+      </div>
+
+      <!-- Control de Zoom / Escala -->
+      <div class="mb-4 text-left">
+        <div class="flex justify-between items-center text-[11px] font-bold text-slate-600 mb-1">
+          <span><i class="fa-solid fa-magnifying-glass-plus text-orange-600"></i> Zoom / Encuadre</span>
+          <span id="zoom-valor-lbl" class="font-mono text-orange-600">1.0x</span>
+        </div>
+        <input type="range" id="input-zoom-foto" min="1" max="3" step="0.05" value="1" oninput="ajustarZoomFoto(this.value)" class="w-full accent-orange-600 h-1.5 bg-slate-200 rounded-lg cursor-pointer">
+      </div>
+
+      <!-- Opciones Principales -->
+      <div class="space-y-2 mb-4">
+        <input type="file" id="input-archivo-foto-recorte" accept="image/*" class="hidden" onchange="cargarArchivoEnRecorte(event)">
+        <button type="button" onclick="document.getElementById('input-archivo-foto-recorte').click()" class="w-full py-2 px-4 bg-orange-50 hover:bg-orange-100 text-orange-700 font-bold text-xs rounded-xl border border-orange-200 transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-upload"></i> Subir / Cambiar Foto
+        </button>
+        <button type="button" onclick="eliminarFotoPerfilModal()" class="w-full py-2 px-4 bg-slate-50 hover:bg-red-50 text-slate-600 hover:text-red-700 font-bold text-xs rounded-xl border border-slate-200 transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-trash-can"></i> Eliminar Foto Actual
+        </button>
+      </div>
+
+      <div class="flex gap-2">
+        <button type="button" onclick="cerrarModalFotoPerfil()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition">
+          Cancelar
+        </button>
+        <button type="button" onclick="guardarFotoPerfilRecortada()" class="flex-1 py-2.5 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-check"></i> Guardar Cambios
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDITAR USUARIO (ÍCONO LÁPIZ EN TABLA) — incluye foto de perfil -->
+  <div id="modal-editar-usuario" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95">
+      <div class="flex justify-between items-center pb-3 border-b border-slate-100 mb-4">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-pen text-blue-600"></i> Editar Usuario
+        </h3>
+        <button onclick="cerrarModalEditarUsuario()" class="text-slate-400 hover:text-slate-600">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <form onsubmit="guardarEdicionUsuario(event)" class="space-y-3 text-left">
+        <input type="hidden" id="edit-usr-id">
+
+        <!-- Foto de perfil del usuario (admin puede cambiarla) -->
+        <div class="flex flex-col items-center gap-2 pb-3 border-b border-slate-100">
+          <img id="edit-usr-avatar-preview" src="/img/default-avatar.svg"
+            onerror="this.src='/img/default-avatar.svg'"
+            class="w-20 h-20 rounded-full object-cover border-4 border-orange-200 shadow">
+          <label class="cursor-pointer text-xs font-bold text-orange-600 hover:text-orange-700 transition flex items-center gap-1">
+            <i class="fa-solid fa-camera"></i> Cambiar foto
+            <input type="file" id="edit-usr-foto" accept="image/*" class="hidden" onchange="previsualizarFotoEditUsr(this)">
+          </label>
+          <button type="button" onclick="eliminarFotoEditUsr()" class="text-[11px] text-slate-400 hover:text-red-600 transition">
+            <i class="fa-solid fa-trash-can"></i> Eliminar foto
+          </button>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Nombre Completo <span class="text-red-500">*</span></label>
+          <input type="text" id="edit-usr-nombre" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Usuario (Login) <span class="text-red-500">*</span></label>
+          <input type="text" id="edit-usr-username" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Rol en el Sistema <span class="text-red-500">*</span></label>
+          <select id="edit-usr-rol" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-blue-500">
+            <option value="trabajador">Trabajador</option>
+            <option value="administrador">Administrador</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Cargo / Departamento</label>
+          <input type="text" id="edit-usr-cargo" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div class="pt-2 flex gap-2">
+          <button type="button" onclick="cerrarModalEditarUsuario()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition">
+            Cancelar
+          </button>
+          <button type="submit" class="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-floppy-disk"></i> Guardar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==============================================================================
+       MODAL ESCÁNER DE CÓDIGOS DE BARRAS (CÁMARA EN VIVO, FOTO Y MANUAL)
+       Soporta Code 128, Code 39, EAN, UPC, Codabar, ITF, etc. mediante
+       BarcodeDetector nativo y respaldo compatible, con entrada manual siempre activa.
+       ============================================================================== -->
+  <div id="modal-ocr-etiqueta" class="fixed inset-0 z-[70] hidden modal-backdrop flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 my-auto">
+
+      <!-- Cabecera del modal -->
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center text-lg shadow-inner">
+            <i class="fa-solid fa-barcode"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Escanear Código de Barras o QR</h3>
+            <p class="text-[11px] text-slate-500">Apunte la cámara al código de barras o código QR de la etiqueta</p>
+          </div>
+        </div>
+        <button onclick="cerrarModalOcr()" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition" title="Cerrar">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Controles del Escáner de Barras y QR -->
+      <div class="space-y-3">
+        <!-- Visor de Cámara en Vivo para Códigos de Barras y QR -->
+        <div id="ocr-live-container" class="rounded-2xl overflow-hidden border-2 border-orange-500 bg-black aspect-video relative shadow-inner">
+          <div id="ocr-live-reader" class="w-full h-full flex items-center justify-center text-xs text-slate-300">
+            <span>Iniciando cámara del escáner...</span>
+          </div>
+          <div class="qr-laser-line"></div>
+        </div>
+
+        <!-- Botón alternativo para decodificar código de barras o QR desde foto o galería -->
+        <div class="grid grid-cols-2 gap-2">
+          <label for="ocr-file-camera" class="py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl border border-slate-200 cursor-pointer flex items-center justify-center gap-1.5 transition">
+            <i class="fa-solid fa-camera text-orange-600"></i>
+            <span>Desde Foto</span>
+            <input type="file" id="ocr-file-camera" accept="image/*" capture="environment" class="hidden" onchange="manejarArchivoOcr(this)">
+          </label>
+          <label for="ocr-file-gallery" class="py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl border border-slate-200 cursor-pointer flex items-center justify-center gap-1.5 transition">
+            <i class="fa-solid fa-image text-slate-500"></i>
+            <span>Desde Galería</span>
+            <input type="file" id="ocr-file-gallery" accept="image/*" class="hidden" onchange="manejarArchivoOcr(this)">
+          </label>
+        </div>
+
+        <!-- Estado de lectura -->
+        <div id="ocr-loading-box" class="hidden flex items-center justify-center gap-2 py-1.5 text-xs font-bold text-orange-600">
+          <i class="fa-solid fa-circle-notch fa-spin text-base"></i>
+          <span id="ocr-loading-texto">Escaneando código...</span>
+        </div>
+
+        <!-- Respaldo Manual y Confirmación (Siempre Visible) -->
+        <div class="pt-3 border-t border-slate-100 space-y-2">
+          <label class="block text-xs font-bold text-slate-700">
+            Ingresar número de bien o código QR manualmente:
+          </label>
+          <div class="flex gap-2">
+            <input type="text" id="ocr-input-confirmar" placeholder="Ej: 480929, QR001 o BN-2024-00101"
+              class="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs uppercase font-bold focus:ring-2 focus:ring-orange-500 focus:outline-none"
+              onkeydown="if(event.key==='Enter') confirmarNumeroOcr()">
+            <button onclick="confirmarNumeroOcr()" class="py-2.5 px-4 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center gap-1.5 whitespace-nowrap">
+              <i class="fa-solid fa-check"></i> <span>Usar</span>
+            </button>
+          </div>
+          <p class="text-[10px] text-slate-400">Si la etiqueta física está deteriorada o sin código legible, puede escribir el número manualmente.</p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ==============================================================================
+       MODAL DE VINCULACIÓN / ASIGNACIÓN RÁPIDA DE CÓDIGO QR NO ASIGNADO
+       Se dispara cuando se escanea un código QR genérico (ej: QR001) que aún no
+       pertenece a ningún bien mueble, permitiendo asignarlo de inmediato.
+       ============================================================================== -->
+  <div id="modal-asignar-qr-escaneado" class="fixed inset-0 z-[75] hidden modal-backdrop flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 my-auto">
+      
+      <!-- Cabecera -->
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center text-lg shadow-inner">
+            <i class="fa-solid fa-qrcode"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Código QR No Asignado</h3>
+            <p class="text-[11px] text-slate-500">Vincular etiqueta QR a un bien mueble existente</p>
+          </div>
+        </div>
+        <button onclick="cerrarModalAsignarQrEscaneado()" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition" title="Cerrar">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Cuerpo del Modal -->
+      <div class="space-y-4">
+        <div class="bg-orange-50/70 border border-orange-200 rounded-2xl p-4 text-center">
+          <span class="text-xs font-bold text-orange-800 uppercase tracking-wider block mb-1">Código QR Escaneado:</span>
+          <span id="modal-asignar-qr-badge" class="text-2xl font-black font-mono text-orange-600 bg-white border border-orange-200 px-4 py-1.5 rounded-xl shadow-xs inline-block">QR001</span>
+          <p class="text-xs text-slate-600 mt-2">
+            Este código QR está generado y disponible. Asígnelo a un bien mueble ingresando su número de bien público:
+          </p>
+        </div>
+
+        <!-- Búsqueda y Validación del Bien Público -->
+        <div class="space-y-1.5">
+          <label class="block text-xs font-bold text-slate-700">
+            Número de Bien Público a vincular:
+          </label>
+          <div class="flex gap-2">
+            <input type="text" id="modal-asignar-qr-input-bien" placeholder="Ej: 480929 o BN-2024-00101"
+              class="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs uppercase font-bold focus:ring-2 focus:ring-orange-500 focus:outline-none"
+              onkeydown="if(event.key==='Enter') verificarBienParaAsignarQr()">
+            <button type="button" onclick="verificarBienParaAsignarQr()" class="py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center gap-1.5 whitespace-nowrap">
+              <i class="fa-solid fa-magnifying-glass"></i> <span>Verificar</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tarjeta de Previsualización del Bien Consultado -->
+        <div id="modal-asignar-qr-preview" class="hidden bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2 text-xs">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Bien Encontrado:</p>
+              <h4 id="modal-asignar-qr-prev-desc" class="font-bold text-slate-900 text-xs">DESCRIPCIÓN</h4>
+            </div>
+            <span id="modal-asignar-qr-prev-estado" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 uppercase">OPERATIVO</span>
+          </div>
+          <div class="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] text-slate-600 pt-1 border-t border-slate-200">
+            <div><strong class="text-slate-800">Bien Nº:</strong> <span id="modal-asignar-qr-prev-numero" class="font-mono font-bold text-orange-600">--</span></div>
+            <div><strong class="text-slate-800">Marca:</strong> <span id="modal-asignar-qr-prev-marca">--</span></div>
+            <div><strong class="text-slate-800">Modelo:</strong> <span id="modal-asignar-qr-prev-modelo">--</span></div>
+            <div><strong class="text-slate-800">Serial:</strong> <span id="modal-asignar-qr-prev-serial" class="font-mono">--</span></div>
+            <div class="col-span-2"><strong class="text-slate-800">Área:</strong> <span id="modal-asignar-qr-prev-area">--</span></div>
+            <div class="col-span-2" id="modal-asignar-qr-prev-aviso-qr"></div>
+          </div>
+        </div>
+
+        <!-- Botón de Confirmación -->
+        <div class="pt-2">
+          <button type="button" id="modal-asignar-qr-btn-confirmar" onclick="confirmarAsignacionQr()" disabled
+            class="w-full py-3 px-4 bg-orange-600 hover:bg-orange-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-link text-sm"></i>
+            <span>Vincular Código QR a este Bien</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ==============================================================================
+       MODAL MAESTRO DE PLANTILLAS INSTITUCIONALES (CARACAS)
+       Permite editar el membrete central oficial, cuadrito lateral,
+       subir los dos logotipos (Ministerio Ecosocialismo y Gran Misión)
+       y configurar el orden de exportación de las áreas.
+       ============================================================================== -->
+  <div id="modal-maestro-plantillas" class="fixed inset-0 z-[65] hidden modal-backdrop flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 my-auto max-h-[92vh] flex flex-col">
+      
+      <!-- Cabecera -->
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4 shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center text-lg shadow-inner">
+            <i class="fa-solid fa-file-contract"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Maestro de Plantillas Institucionales (Caracas)</h3>
+            <p class="text-[11px] text-slate-500">Membrete oficial, logotipos bilaterales y orden de áreas de exportación</p>
+          </div>
+        </div>
+        <button onclick="cerrarModalMaestroPlantillas()" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition" title="Cerrar">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Selector de Tipo de Plantilla (Operativos / Inoperativos) -->
+      <div class="flex gap-2 p-1 bg-slate-100 rounded-2xl mb-4 shrink-0">
+        <button type="button" id="tab-maestro-operativos" onclick="cambiarTipoMaestroPlantilla('OPERATIVO')" class="flex-1 py-2 text-xs font-bold rounded-xl transition bg-white text-orange-600 shadow-xs">
+          <i class="fa-solid fa-file-circle-check text-emerald-600"></i> Bienes Operativos
+        </button>
+        <button type="button" id="tab-maestro-inoperativos" onclick="cambiarTipoMaestroPlantilla('INOPERATIVO')" class="flex-1 py-2 text-xs font-bold rounded-xl transition text-slate-600 hover:text-slate-900">
+          <i class="fa-solid fa-file-circle-exclamation text-amber-600"></i> Bienes Inoperativos
+        </button>
+      </div>
+
+      <!-- Contenido scrolleable -->
+      <div class="overflow-y-auto space-y-4 pr-1 text-left flex-1">
+        
+        <!-- SECCIÓN 1: LOGOTIPOS INSTITUCIONALES BILATERALES -->
+        <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
+          <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+            <i class="fa-solid fa-images text-orange-600"></i> Logotipos de Exportación (Izquierdo y Derecho)
+          </h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Logo Izquierdo: Ministerio del Poder Popular para el Ecosocialismo -->
+            <div class="bg-white p-3 rounded-xl border border-slate-200 text-center space-y-2">
+              <span class="text-[10px] uppercase font-bold text-slate-500 block">Logo Izquierdo (Ministerio Ecosocialismo)</span>
+              <div class="h-16 flex items-center justify-center p-1 bg-slate-50 rounded-lg border border-slate-100">
+                <img id="maestro-logo-izq-preview" src="/img/logo_izquierdo.png" class="max-h-14 max-w-full object-contain" onerror="this.src='/img/logo.png'">
+              </div>
+              <label class="cursor-pointer py-1.5 px-3 bg-slate-100 hover:bg-orange-50 text-slate-700 hover:text-orange-600 font-bold text-[11px] rounded-xl border border-slate-200 transition flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-upload"></i> Subir Logo Izquierdo
+                <input type="file" id="input-upload-logo-izq" accept="image/*" class="hidden" onchange="subirLogoMaestroPlantillaArchivo('izquierdo', this)">
+              </label>
+            </div>
+
+            <!-- Logo Derecho: Gran Misión -->
+            <div class="bg-white p-3 rounded-xl border border-slate-200 text-center space-y-2">
+              <span class="text-[10px] uppercase font-bold text-slate-500 block">Logo Derecho (Gran Misión)</span>
+              <div class="h-16 flex items-center justify-center p-1 bg-slate-50 rounded-lg border border-slate-100">
+                <img id="maestro-logo-der-preview" src="/img/logo_derecho.png" class="max-h-14 max-w-full object-contain" onerror="this.src='/img/logo.png'">
+              </div>
+              <label class="cursor-pointer py-1.5 px-3 bg-slate-100 hover:bg-orange-50 text-slate-700 hover:text-orange-600 font-bold text-[11px] rounded-xl border border-slate-200 transition flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-upload"></i> Subir Logo Derecho
+                <input type="file" id="input-upload-logo-der" accept="image/*" class="hidden" onchange="subirLogoMaestroPlantillaArchivo('derecho', this)">
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECCIÓN 2: MEMBRETE CENTRAL OFICIAL -->
+        <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-2.5">
+          <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+            <i class="fa-solid fa-landmark text-purple-600"></i> Membrete Central (Entre Ambos Logos)
+          </h4>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">República</label>
+            <input type="text" id="maestro-institucion" class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">Ministerio</label>
+            <input type="text" id="maestro-ministerio" class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">Dirección General</label>
+            <input type="text" id="maestro-dir-general" class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">Dirección de Bienes Públicos</label>
+            <input type="text" id="maestro-dir-bienes" class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">Coordinación</label>
+            <input type="text" id="maestro-coordinacion" class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800">
+          </div>
+        </div>
+
+        <!-- SECCIÓN 3: BLOQUE LATERAL IZQUIERDO Y CUADRITO DERECHO -->
+        <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-2.5">
+          <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+            <i class="fa-solid fa-table-cells text-emerald-600"></i> Bloque de Dependencia y Cuadrito Lateral
+          </h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">Unidad de Trabajo o Dependencia</label>
+              <input type="text" id="maestro-dependencia" class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">Estado o Territorio</label>
+              <input type="text" id="maestro-estado" class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">Servicio Unid. de Trabajo (Cuadrito)</label>
+              <input type="text" id="maestro-servicio" class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">Municipio (Cuadrito)</label>
+              <input type="text" id="maestro-municipio" class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800">
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">Fecha de Emisión (Opcional)</label>
+              <input type="text" id="maestro-fecha" placeholder="Ej: 26/11/2026 (o vacío para hoy)" class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-600 uppercase mb-0.5">Tamaño de Papel (Impresión)</label>
+              <select id="maestro-tamano-papel" class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800">
+                <option value="CARTA">Carta (21.59 cm x 27.94 cm) - Oficial</option>
+                <option value="A4">A4 (21.00 cm x 29.70 cm)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECCIÓN 4: ÁREAS INCLUIDAS Y NO INCORPORADAS EN LA EXPORTACIÓN -->
+        <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+              <i class="fa-solid fa-arrow-down-1-9 text-orange-600"></i> Áreas Incluidas en Exportación
+            </h4>
+            <button type="button" onclick="restablecerOrdenAreasMaestro()" class="text-[11px] font-bold text-orange-600 hover:underline">
+              <i class="fa-solid fa-rotate-left"></i> Incluir Todas (BD)
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-500">
+            Reordene con las flechas o pulse <strong>X</strong> para quitar un área de esta plantilla (ej. excluir DEPOSITO).
+          </p>
+          <div id="maestro-lista-areas-orden" class="space-y-1.5 max-h-44 overflow-y-auto bg-white p-2 rounded-xl border border-slate-200">
+            <!-- Se puebla dinámicamente con flechas subir/bajar y botón X -->
+          </div>
+
+          <!-- Línea divisoria entre áreas incluidas y áreas no incorporadas -->
+          <div class="relative flex py-1 items-center">
+            <div class="flex-grow border-t-2 border-dashed border-slate-300"></div>
+            <span class="flex-shrink mx-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Áreas No Incorporadas</span>
+            <div class="flex-grow border-t-2 border-dashed border-slate-300"></div>
+          </div>
+
+          <div id="maestro-lista-areas-excluidas" class="space-y-1.5 max-h-36 overflow-y-auto bg-slate-100/70 p-2 rounded-xl border border-dashed border-slate-300">
+            <!-- Áreas excluidas o pendientes de incorporar (con botón para subir/añadir) -->
+          </div>
+        </div>
+
+        <!-- SECCIÓN 5: NOTA LEGAL / PIE DE PÁGINA -->
+        <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-1.5">
+          <label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
+            <i class="fa-solid fa-scale-balanced text-slate-600"></i> Pie Legal y Normativa de Custodia
+          </label>
+          <textarea id="maestro-pie-legal" rows="2" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800"></textarea>
+        </div>
+
+      </div>
+
+      <!-- Pie del modal -->
+      <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2 shrink-0">
+        <button type="button" onclick="cerrarModalMaestroPlantillas()" class="py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition">
+          Cancelar
+        </button>
+        <button type="button" onclick="guardarMaestroPlantilla()" class="py-2.5 px-5 bg-gradient-to-r from-orange-600 to-orange-500 hover:from-orange-700 hover:to-orange-600 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center gap-1.5">
+          <i class="fa-solid fa-floppy-disk"></i> Guardar Cambios en Maestro
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Script Modular del Frontend con Cache-Busting -->
+  <script src="/app.js?v=3.2"></script>
+</body>
+</html>
+

@@ -1,0 +1,41 @@
+{
+  "name": "gestion-bienes-nacionales",
+  "version": "1.0.0",
+  "description": "Aplicación Web Progresiva (PWA) para la Gestión e Inventario de Bienes Muebles Nacionales",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "seed": "node database/seed.js",
+    "test": "node database/test-api.js",
+    "desktop": "electron desktop/main.js"
+  },
+  "keywords": [
+    "pwa",
+    "bienes-nacionales",
+    "sudebip",
+    "inventario",
+    "qr",
+    "express",
+    "libsql",
+    "turso"
+  ],
+  "author": "Arquitecto Full-Stack Senior",
+  "license": "MIT",
+  "dependencies": {
+    "@libsql/client": "^0.14.0",
+    "bcryptjs": "^3.0.2",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "exceljs": "^4.4.0",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^1.4.5-lts.1",
+    "qrcode": "^1.5.4",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0"
+  }
+}

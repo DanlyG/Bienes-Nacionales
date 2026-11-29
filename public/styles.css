@@ -1,0 +1,158 @@
+/**
+ * ==============================================================================
+ * ESTILOS PERSONALIZADOS Y ANIMACIONES (styles.css)
+ * ==============================================================================
+ * Complementa Tailwind CSS con:
+ * - Animación del Splash Screen inicial.
+ * - Efecto de haz láser para el escáner de cámara QR (html5-qrcode).
+ * - Estilos de impresión institucional (para fichas de bienes y actas de desincorporación).
+ * - Transiciones de pestañas y modales limpios.
+ */
+
+/* 1. ANIMACIÓN DE SPLASH SCREEN */
+#splash-screen {
+  transition: opacity 0.4s ease-out, visibility 0.4s ease-out;
+}
+#splash-screen.fade-out {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* 2. EFECTO LÁSER PARA ESCÁNER QR */
+.qr-scanner-box {
+  position: relative;
+  overflow: hidden;
+}
+.qr-laser-line {
+  position: absolute;
+  top: 0;
+  left: 5%;
+  width: 90%;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #F97316, #EA580C, #8B5CF6, transparent);
+  box-shadow: 0 0 12px 2px rgba(249, 115, 22, 0.7);
+  animation: scanLaser 2s infinite ease-in-out;
+  border-radius: 9999px;
+  z-index: 10;
+}
+@keyframes scanLaser {
+  0% { top: 5%; }
+  50% { top: 92%; }
+  100% { top: 5%; }
+}
+
+/* 3. ADAPTACIÓN DE LIBRERÍA HTML5-QRCODE */
+#qr-reader {
+  border: none !important;
+  width: 100% !important;
+}
+#qr-reader video {
+  border-radius: 1rem;
+  object-fit: cover !important;
+}
+#qr-reader__scan_region {
+  background: transparent !important;
+}
+
+/* 4. MODALES Y BACKDROP */
+.modal-backdrop {
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  background-color: rgba(15, 23, 42, 0.45);
+}
+
+/* 5. TARJETAS CON BORDE SUAVE Y SOMBRA LIGERA */
+.card-hover {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px -5px rgba(249, 115, 22, 0.08), 0 8px 10px -6px rgba(139, 92, 246, 0.05);
+}
+
+/* 6. ESTILOS DE IMPRESIÓN OFICIAL (PDF / PRINT FORMAL) */
+/* 7. NORMALIZACIÓN Y BLOQUEO DE ESCALA TIPOGRÁFICA MÓVIL (110% ÓPTIMO) */
+*, *::before, *::after {
+  -webkit-text-size-adjust: 100% !important;
+  -moz-text-size-adjust: 100% !important;
+  -ms-text-size-adjust: 100% !important;
+  text-size-adjust: 100% !important;
+  max-height: 1000000px; /* Evita que Chrome Android active Font Boosting artificial */
+}
+
+@media screen and (max-width: 768px) {
+  html {
+    /* 16px * 1.10 = 17.6px: Fija la escala móvil al 110% exacto preferido */
+    font-size: 17.6px !important;
+    -webkit-text-size-adjust: 100% !important;
+    -moz-text-size-adjust: 100% !important;
+    -ms-text-size-adjust: 100% !important;
+    text-size-adjust: 100% !important;
+  }
+}
+
+/* Margen de seguridad para la barra inferior en teléfonos con gestos y notch */
+#mobile-nav {
+  padding-bottom: calc(0.625rem + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* 8. PREVENCIÓN GLOBAL DE DESBORDAMIENTO HORIZONTAL EN MÓVILES */
+html, body {
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+
+#app-shell, main, .view-container {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    font-size: 10pt;
+  }
+  header, nav, #app-topbar, #mobile-nav, .no-print, button, .modal-backdrop button,
+  #modal-buscar-bien-estetico, #modal-detalle-bien, #modal-nuevo-bien, #modal-perfil,
+  #modal-crear-usuario, #modal-editar-usuario, #modal-foto-perfil, #modal-confirmacion {
+    display: none !important;
+  }
+  .modal-backdrop {
+    position: static !important;
+    background: transparent !important;
+    padding: 0 !important;
+  }
+  #modal-informe-desinc {
+    display: block !important;
+    position: static !important;
+    overflow: visible !important;
+    background: transparent !important;
+    padding: 0 !important;
+  }
+  #modal-informe-desinc > div {
+    max-width: 100% !important;
+    max-height: none !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  table {
+    border-collapse: collapse !important;
+    width: 100% !important;
+  }
+  th, td {
+    border: 1px solid #CBD5E1 !important;
+    padding: 6px 8px !important;
+  }
+  th {
+    background-color: #F8FAFC !important;
+    color: #0F172A !important;
+  }
+}
+.print-only {
+  display: none;
+}
