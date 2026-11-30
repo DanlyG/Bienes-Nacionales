@@ -17,9 +17,10 @@
   <meta name="format-detection" content="telephone=no">
   <!-- Favicon e Íconos Oficiales de la Aplicación -->
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
-  <link rel="icon" type="image/png" sizes="192x192" href="/img/icon-192.png">
-  <link rel="icon" type="image/png" sizes="512x512" href="/img/icon-512.png">
-  <link rel="apple-touch-icon" href="/img/icon-192.png">
+  <link rel="shortcut icon" type="image/x-icon" href="/img/favicon.ico">
+  <link rel="icon" type="image/png" sizes="192x192" href="/img/icon-192.png?v=3">
+  <link rel="icon" type="image/png" sizes="512x512" href="/img/icon-512.png?v=3">
+  <link rel="apple-touch-icon" href="/img/icon-192.png?v=3">
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -472,19 +473,22 @@
           </button>
         </div>
 
-        <!-- Pestañas Superiores de Base de Datos (Bienes, Responsables y Áreas) -->
-        <div class="flex items-center gap-1 sm:gap-1.5 p-1 sm:p-1.5 bg-slate-100 rounded-2xl border border-slate-200 w-full max-w-full overflow-hidden">
+        <!-- Pestañas Superiores de Base de Datos (Solo íconos en móvil, texto completo en sm+) -->
+        <div class="grid grid-cols-3 gap-1 sm:gap-1.5 p-1 sm:p-1.5 bg-slate-100 rounded-2xl border border-slate-200 w-full max-w-full overflow-hidden">
           <button onclick="cambiarSubtabBaseDatos('bienes')" id="btn-bd-tab-bienes"
-            class="flex-1 min-w-0 py-2 sm:py-2.5 px-1.5 sm:px-3 text-[10px] sm:text-xs font-bold rounded-xl transition flex items-center justify-center gap-1 sm:gap-2 bg-white text-orange-600 shadow-xs">
-            <i class="fa-solid fa-boxes-stacked shrink-0"></i> <span class="truncate">Bienes (Inventario)</span>
+            aria-label="Bienes (Inventario)" title="Bienes (Inventario)"
+            class="w-full min-w-0 py-2.5 px-2 sm:px-3 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 bg-white text-orange-600 shadow-xs">
+            <i class="fa-solid fa-boxes-stacked text-sm sm:text-xs shrink-0"></i> <span class="hidden sm:inline truncate">Bienes (Inventario)</span>
           </button>
           <button onclick="cambiarSubtabBaseDatos('responsables')" id="btn-bd-tab-responsables"
-            class="flex-1 min-w-0 py-2 sm:py-2.5 px-1.5 sm:px-3 text-[10px] sm:text-xs font-bold rounded-xl transition flex items-center justify-center gap-1 sm:gap-2 text-slate-600 hover:text-slate-900">
-            <i class="fa-solid fa-users shrink-0"></i> <span class="truncate">Responsables</span>
+            aria-label="Responsables" title="Responsables"
+            class="w-full min-w-0 py-2.5 px-2 sm:px-3 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900">
+            <i class="fa-solid fa-users text-sm sm:text-xs shrink-0"></i> <span class="hidden sm:inline truncate">Responsables</span>
           </button>
           <button onclick="cambiarSubtabBaseDatos('areas')" id="btn-bd-tab-areas"
-            class="flex-1 min-w-0 py-2 sm:py-2.5 px-1.5 sm:px-3 text-[10px] sm:text-xs font-bold rounded-xl transition flex items-center justify-center gap-1 sm:gap-2 text-slate-600 hover:text-slate-900">
-            <i class="fa-solid fa-location-dot shrink-0"></i> <span class="truncate">Áreas</span>
+            aria-label="Áreas" title="Áreas"
+            class="w-full min-w-0 py-2.5 px-2 sm:px-3 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900">
+            <i class="fa-solid fa-location-dot text-sm sm:text-xs shrink-0"></i> <span class="hidden sm:inline truncate">Áreas</span>
           </button>
         </div>
 
@@ -1030,21 +1034,26 @@
           </button>
         </div>
 
-        <!-- Pestañas Internas -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-2 shadow-xs flex flex-wrap gap-2">
-          <button onclick="seleccionarSubtabAdmin('trabajadores')" id="subtab-trabajadores" class="py-2 px-4 rounded-xl text-xs font-bold transition bg-orange-600 text-white">
-            <i class="fa-solid fa-users"></i> Usuarios y Administradores
-          </button>
-          <button onclick="seleccionarSubtabAdmin('historial')" id="subtab-historial" class="py-2 px-4 rounded-xl text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200">
-            <i class="fa-solid fa-clock-rotate-left"></i> Historial de Movimientos
-          </button>
-          <!-- Exclusivo ROOT (Invisibilidad absoluta para Administrador) -->
-          <button onclick="seleccionarSubtabAdmin('auditoria-root')" id="subtab-auditoria-root" class="py-2 px-4 rounded-xl text-xs font-bold transition bg-purple-100 text-purple-700 hover:bg-purple-200 root-only hidden">
-            <i class="fa-solid fa-shield-virus"></i> Seguridad Root
-          </button>
-          <button onclick="seleccionarSubtabAdmin('sesiones-root')" id="subtab-sesiones-root" class="py-2 px-4 rounded-xl text-xs font-bold transition bg-purple-100 text-purple-700 hover:bg-purple-200 root-only hidden">
-            <i class="fa-solid fa-user-clock"></i> Actividad y Horas (Root)
-          </button>
+        <!-- Pestañas Internas (Deslizables en móvil tipo carrusel) -->
+        <div class="space-y-1">
+          <div class="bg-white rounded-2xl border border-slate-200 p-1.5 sm:p-2 shadow-xs flex items-center sm:flex-wrap gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
+            <button onclick="seleccionarSubtabAdmin('trabajadores')" id="subtab-trabajadores" class="py-2 px-3 sm:px-4 rounded-xl text-[11px] sm:text-xs font-bold transition bg-orange-600 text-white whitespace-nowrap shrink-0 flex items-center gap-1.5">
+              <i class="fa-solid fa-users"></i> <span>Usuarios y Administradores</span>
+            </button>
+            <button onclick="seleccionarSubtabAdmin('historial')" id="subtab-historial" class="py-2 px-3 sm:px-4 rounded-xl text-[11px] sm:text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200 whitespace-nowrap shrink-0 flex items-center gap-1.5">
+              <i class="fa-solid fa-clock-rotate-left"></i> <span>Historial de Movimientos</span>
+            </button>
+            <!-- Exclusivo ROOT (Invisibilidad absoluta para Administrador) -->
+            <button onclick="seleccionarSubtabAdmin('auditoria-root')" id="subtab-auditoria-root" class="py-2 px-3 sm:px-4 rounded-xl text-[11px] sm:text-xs font-bold transition bg-purple-100 text-purple-700 hover:bg-purple-200 root-only hidden whitespace-nowrap shrink-0 flex items-center gap-1.5">
+              <i class="fa-solid fa-shield-virus"></i> <span>Seguridad Root</span>
+            </button>
+            <button onclick="seleccionarSubtabAdmin('sesiones-root')" id="subtab-sesiones-root" class="py-2 px-3 sm:px-4 rounded-xl text-[11px] sm:text-xs font-bold transition bg-purple-100 text-purple-700 hover:bg-purple-200 root-only hidden whitespace-nowrap shrink-0 flex items-center gap-1.5">
+              <i class="fa-solid fa-user-clock"></i> <span>Actividad y Horas (Root)</span>
+            </button>
+          </div>
+          <p class="sm:hidden text-[10px] text-orange-600 font-semibold text-right px-1">
+            <i class="fa-solid fa-arrows-left-right mr-1"></i>Desliza para cambiar de pestaña
+          </p>
         </div>
 
         <!-- Panel 1: Lista de Usuarios (Trabajadores y Administradores - SIN ROOT) -->
@@ -2728,7 +2737,7 @@
   </div>
 
   <!-- Script Modular del Frontend con Cache-Busting -->
-  <script src="/app.js?v=3.3"></script>
+  <script src="/app.js?v=3.4"></script>
 </body>
 </html>
 

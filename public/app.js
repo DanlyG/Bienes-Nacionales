@@ -137,13 +137,19 @@ function mostrarNotificacionFlotante(mensaje, tipo = 'info') {
 // ==============================================================================
 let selectPersonalizadoActivo = null;
 
-function abrirModalSelectPersonalizado(selectEl) {
+async function abrirModalSelectPersonalizado(selectEl) {
   if (!selectEl || selectEl.disabled) return;
   const modal = document.getElementById('modal-select-personalizado');
   const tituloEl = document.getElementById('modal-select-titulo');
   const buscadorBox = document.getElementById('modal-select-buscador-box');
   const buscador = document.getElementById('modal-select-buscador');
   if (!modal) return;
+
+  if (selectEl.id === 'edit-responsable') {
+    const valorActual = selectEl.value;
+    await cargarResponsablesEnFiltro();
+    poblarSelectResponsablesEdit(valorActual);
+  }
 
   selectPersonalizadoActivo = selectEl;
 
@@ -1124,9 +1130,9 @@ function cambiarSubtabBaseDatos(tab) {
     const seccion = document.getElementById('bd-seccion-' + t);
     if (btn) {
       if (t === tab) {
-        btn.className = 'flex-1 py-2.5 px-3 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 bg-white text-orange-600 shadow-xs';
+        btn.className = 'w-full min-w-0 py-2.5 px-2 sm:px-3 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 bg-white text-orange-600 shadow-xs';
       } else {
-        btn.className = 'flex-1 py-2.5 px-3 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900';
+        btn.className = 'w-full min-w-0 py-2.5 px-2 sm:px-3 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900';
       }
     }
     if (seccion) {
@@ -2007,9 +2013,7 @@ async function verFichaBien(id) {
     document.getElementById('edit-costo').value = b.costo || 0.0;
     document.getElementById('edit-estado').value = b.estado;
     document.getElementById('edit-unidad-trabajo').value = b.unidad_trabajo;
-    if (!state.responsablesRegistrados || state.responsablesRegistrados.length === 0) {
-      await cargarResponsablesEnFiltro();
-    }
+    await cargarResponsablesEnFiltro();
     poblarSelectResponsablesEdit(b.responsable_uso || '');
     document.getElementById('edit-observaciones').value = b.observaciones || '';
 
@@ -2774,10 +2778,10 @@ function cambiarSubvistaEscaner(subvista) {
     if (subGenerador) subGenerador.classList.add('hidden');
 
     if (tabCamara) {
-      tabCamara.className = 'flex-1 sm:flex-none py-2 px-3.5 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 bg-orange-600 text-white shadow-xs whitespace-nowrap';
+      tabCamara.className = 'flex-1 sm:flex-none min-w-0 py-1.5 sm:py-2 px-2 sm:px-3.5 text-[11px] sm:text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 bg-orange-600 text-white shadow-xs';
     }
     if (tabGenerador) {
-      tabGenerador.className = 'flex-1 sm:flex-none py-2 px-3.5 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900 whitespace-nowrap';
+      tabGenerador.className = 'flex-1 sm:flex-none min-w-0 py-1.5 sm:py-2 px-2 sm:px-3.5 text-[11px] sm:text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900';
     }
   } else {
     // Si la cámara estaba encendida, detenerla para liberar recursos
@@ -2788,10 +2792,10 @@ function cambiarSubvistaEscaner(subvista) {
     if (subGenerador) subGenerador.classList.remove('hidden');
 
     if (tabCamara) {
-      tabCamara.className = 'flex-1 sm:flex-none py-2 px-3.5 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900 whitespace-nowrap';
+      tabCamara.className = 'flex-1 sm:flex-none min-w-0 py-1.5 sm:py-2 px-2 sm:px-3.5 text-[11px] sm:text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900';
     }
     if (tabGenerador) {
-      tabGenerador.className = 'flex-1 sm:flex-none py-2 px-3.5 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 bg-orange-600 text-white shadow-xs whitespace-nowrap';
+      tabGenerador.className = 'flex-1 sm:flex-none min-w-0 py-1.5 sm:py-2 px-2 sm:px-3.5 text-[11px] sm:text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 bg-orange-600 text-white shadow-xs';
     }
 
     cargarEstadoQr();
@@ -4262,6 +4266,7 @@ function seleccionarSubtabAdmin(subtab) {
   if ((subtab === 'auditoria-root' || subtab === 'sesiones-root') && !esRoot) {
     subtab = 'trabajadores';
   }
+  state.subtabAdminActual = subtab;
 
   ['trabajadores', 'historial', 'auditoria-root', 'sesiones-root'].forEach(id => {
     const panel = document.getElementById(`panel-${id}`);
@@ -4270,9 +4275,9 @@ function seleccionarSubtabAdmin(subtab) {
     if (btn) {
       const esRootBtn = id.includes('root');
       if (esRootBtn && !esRoot) {
-        btn.className = 'py-2 px-4 rounded-xl text-xs font-bold transition bg-purple-100 text-purple-700 hover:bg-purple-200 root-only hidden';
+        btn.className = 'py-2 px-3 sm:px-4 rounded-xl text-[11px] sm:text-xs font-bold transition bg-purple-100 text-purple-700 hover:bg-purple-200 root-only hidden whitespace-nowrap shrink-0 flex items-center gap-1.5';
       } else {
-        btn.className = 'py-2 px-4 rounded-xl text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200' + (esRootBtn ? ' root-only' : '');
+        btn.className = 'py-2 px-3 sm:px-4 rounded-xl text-[11px] sm:text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200 whitespace-nowrap shrink-0 flex items-center gap-1.5' + (esRootBtn ? ' root-only' : '');
       }
     }
   });
@@ -4291,8 +4296,11 @@ function seleccionarSubtabAdmin(subtab) {
       btnActivo.classList.add('hidden');
     } else {
       btnActivo.className = (subtab === 'auditoria-root' || subtab === 'sesiones-root')
-        ? 'py-2 px-4 rounded-xl text-xs font-bold transition bg-purple-600 text-white root-only'
-        : 'py-2 px-4 rounded-xl text-xs font-bold transition bg-orange-600 text-white';
+        ? 'py-2 px-3 sm:px-4 rounded-xl text-[11px] sm:text-xs font-bold transition bg-purple-600 text-white root-only whitespace-nowrap shrink-0 flex items-center gap-1.5'
+        : 'py-2 px-3 sm:px-4 rounded-xl text-[11px] sm:text-xs font-bold transition bg-orange-600 text-white whitespace-nowrap shrink-0 flex items-center gap-1.5';
+      if (window.innerWidth <= 768 && btnActivo.scrollIntoView) {
+        btnActivo.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
     }
   }
 
@@ -5520,3 +5528,77 @@ function ejecutarDescargaReportePersonalizado() {
   cerrarModalExportarArchivo();
   window.location.href = `/api/excel/exportar/${tipo}?nombre=${encodeURIComponent(nombre)}`;
 }
+
+// ==============================================================================
+// 20. CARRUSEL DESLIZABLE (SWIPE HORIZONTAL) EN VISTAS CON PESTAÑAS EN MÓVIL
+// ==============================================================================
+function habilitarCarruselSwipeEnVista(viewId, getTabsFn, getCurrentTabFn, switchFn) {
+  const el = document.getElementById(viewId);
+  if (!el) return;
+
+  let startX = 0;
+  let startY = 0;
+  let ignorarSwipe = false;
+
+  el.addEventListener('touchstart', (e) => {
+    if (!e.touches || e.touches.length !== 1) return;
+    // No interferir si el usuario desliza dentro de una tabla con scroll horizontal o un input
+    if (e.target.closest('.overflow-x-auto, input, textarea, select')) {
+      ignorarSwipe = true;
+      return;
+    }
+    ignorarSwipe = false;
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+  }, { passive: true });
+
+  el.addEventListener('touchend', (e) => {
+    if (ignorarSwipe || !e.changedTouches || e.changedTouches.length !== 1) return;
+    if (window.innerWidth > 768) return;
+
+    const dx = e.changedTouches[0].clientX - startX;
+    const dy = e.changedTouches[0].clientY - startY;
+
+    if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
+
+    const tabs = getTabsFn();
+    const actual = getCurrentTabFn();
+    const idx = tabs.indexOf(actual);
+    if (idx === -1) return;
+
+    if (dx < 0 && idx < tabs.length - 1) {
+      switchFn(tabs[idx + 1]);
+    } else if (dx > 0 && idx > 0) {
+      switchFn(tabs[idx - 1]);
+    }
+  }, { passive: true });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  // Vista Usuarios y Administradores / Historial / Auditoría Root
+  habilitarCarruselSwipeEnVista(
+    'view-usuarios',
+    () => {
+      const esRoot = state.usuario && state.usuario.rol === 'root';
+      return esRoot ? ['trabajadores', 'historial', 'auditoria-root', 'sesiones-root'] : ['trabajadores', 'historial'];
+    },
+    () => state.subtabAdminActual || 'trabajadores',
+    (tab) => seleccionarSubtabAdmin(tab)
+  );
+
+  // Vista Base de Datos (Bienes, Responsables, Áreas)
+  habilitarCarruselSwipeEnVista(
+    'view-inventario',
+    () => ['bienes', 'responsables', 'areas'],
+    () => state.subtabBaseDatos || 'bienes',
+    (tab) => cambiarSubtabBaseDatos(tab)
+  );
+
+  // Vista Escáner y Generador QR
+  habilitarCarruselSwipeEnVista(
+    'view-qr',
+    () => ['camara', 'generador'],
+    () => state.subvistaEscaner || 'camara',
+    (tab) => cambiarSubvistaEscaner(tab)
+  );
+});
