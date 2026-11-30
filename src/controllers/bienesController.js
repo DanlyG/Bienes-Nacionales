@@ -12,6 +12,24 @@
 
 const { db } = require('../../database/db');
 
+let tablaResponsablesVerificada = false;
+
+/**
+ * Garantiza que la tabla 'responsables' exista incluso en entornos Serverless (Vercel)
+ * donde no se ejecuta runSeed() al arrancar.
+ */
+async function asegurarTablaResponsables() {
+  if (tablaResponsablesVerificada) return;
+  await db.run(`
+    CREATE TABLE IF NOT EXISTS responsables (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nombre TEXT UNIQUE NOT NULL,
+      creado_en DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+  tablaResponsablesVerificada = true;
+}
+
 /**
  * Listar bienes activos con filtros avanzados (estado, área, responsable, búsqueda)
  */
@@ -104,6 +122,7 @@ async function listarBienes(req, res) {
  */
 async function listarResponsables(req, res) {
   try {
+    await asegurarTablaResponsables();
     const rows = await db.query(`
       SELECT DISTINCT nombre AS responsable_uso FROM (
         SELECT nombre FROM responsables WHERE nombre IS NOT NULL AND TRIM(nombre) != ''
@@ -125,6 +144,7 @@ async function listarResponsables(req, res) {
  */
 async function crearResponsable(req, res) {
   try {
+    await asegurarTablaResponsables();
     const { nombre } = req.body;
     if (!nombre || !nombre.trim()) {
       return res.status(400).json({ error: 'Debe ingresar el nombre del responsable.' });
@@ -556,6 +576,7 @@ async function crearBien(req, res) {
 
     // Registrar el responsable en el catálogo si se proporcionó
     if (responsable_uso && responsable_uso.trim() !== '') {
+      await asegurarTablaResponsables();
       const respLimpio = responsable_uso.trim();
       const existeResp = await db.get('SELECT id FROM responsables WHERE UPPER(TRIM(nombre)) = UPPER(?)', [respLimpio]);
       if (!existeResp) {
@@ -659,6 +680,7 @@ async function actualizarBien(req, res) {
 
     // Registrar el responsable en la tabla 'responsables' si es nuevo
     if (datosNuevos.responsable_uso && datosNuevos.responsable_uso.trim() !== '') {
+      await asegurarTablaResponsables();
       const respLimpio = datosNuevos.responsable_uso.trim();
       const existeResp = await db.get('SELECT id FROM responsables WHERE UPPER(TRIM(nombre)) = UPPER(?)', [respLimpio]);
       if (!existeResp) {
