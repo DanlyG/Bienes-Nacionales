@@ -1366,20 +1366,35 @@ async function guardarEdicionResponsable(e, forzarUnificacion = false) {
 // ==============================================================================
 async function renderizarTablaAreas() {
   const tbody = document.getElementById('tabla-areas-body');
-  if (!tbody) return;
+  const cardsMovil = document.getElementById('lista-areas-cards-movil');
+  if (!tbody && !cardsMovil) return;
 
-  tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Cargando áreas...</td></tr>';
+  if (tbody) tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Cargando áreas...</td></tr>';
+  if (cardsMovil) cardsMovil.innerHTML = '<p class="py-6 text-center text-xs text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Cargando áreas...</p>';
 
   try {
     const res = await apiFetch('/api/bienes/areas');
-    if (!res.ok) return;
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error || errData.mensaje || `Error (${res.status})`);
+    }
     const areas = await res.json();
     state.areasRegistradas = areas;
 
-    let bienes = state.bienesCache || [];
+    let bienes = Array.isArray(state.bienesCache) ? state.bienesCache : [];
     if (bienes.length === 0) {
-      const resB = await apiFetch('/api/bienes');
-      if (resB.ok) bienes = await resB.json();
+      try {
+        const resB = await apiFetch('/api/bienes');
+        if (resB.ok) {
+          const bienesData = await resB.json();
+          if (Array.isArray(bienesData)) {
+            bienes = bienesData;
+            state.bienesCache = bienesData;
+          }
+        }
+      } catch (errB) {
+        console.warn('Aviso al obtener bienes para conteo de áreas:', errB.message);
+      }
     }
 
     const conteo = {};
@@ -1388,43 +1403,81 @@ async function renderizarTablaAreas() {
       if (a) conteo[a] = (conteo[a] || 0) + 1;
     });
 
-    tbody.innerHTML = '';
-    if (areas.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-slate-400">No hay áreas registradas.</td></tr>';
+    if (tbody) tbody.innerHTML = '';
+    if (cardsMovil) cardsMovil.innerHTML = '';
+
+    if (!areas || areas.length === 0) {
+      if (tbody) tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-slate-400">No hay áreas registradas.</td></tr>';
+      if (cardsMovil) cardsMovil.innerHTML = '<p class="py-6 text-center text-xs text-slate-400">No hay áreas registradas.</p>';
       return;
     }
 
     areas.forEach(area => {
-      const tr = document.createElement('tr');
-      tr.className = 'hover:bg-orange-50/30 transition';
       const cant = conteo[area] || 0;
       const formatoCorto = formatearNombreArea(area);
+      const areaSafe = String(area).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const areaAttr = String(area).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
-      tr.innerHTML = `
-        <td class="py-3 px-4 font-bold text-slate-900">
-          <i class="fa-solid fa-location-dot text-orange-600 mr-2"></i> ${area}
-        </td>
-        <td class="py-3 px-4 text-xs font-semibold text-slate-600">
-          ${formatoCorto}
-        </td>
-        <td class="py-3 px-4 text-center">
-          <span class="px-2.5 py-1 rounded-full text-xs font-bold ${cant > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}">
-            ${cant}
-          </span>
-        </td>
-        <td class="py-3 px-4 text-right whitespace-nowrap">
-          <button onclick="abrirModalEditarArea('${area.replace(/'/g, "\\'")}')" class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition mr-1" title="Editar / Renombrar">
-            <i class="fa-solid fa-pencil"></i> <span class="text-xs font-bold ml-1">Editar</span>
-          </button>
-          <button onclick="eliminarAreaDesdeTabla('${area.replace(/'/g, "\\'")}')" class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition" title="Eliminar área vacía">
-            <i class="fa-solid fa-trash-can"></i>
-          </button>
-        </td>
-      `;
-      tbody.appendChild(tr);
+      if (tbody) {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-orange-50/30 transition';
+        tr.innerHTML = `
+          <td class="py-3 px-4 font-bold text-slate-900">
+            <i class="fa-solid fa-location-dot text-orange-600 mr-2"></i> ${areaSafe}
+          </td>
+          <td class="py-3 px-4 text-xs font-semibold text-slate-600">
+            ${formatoCorto}
+          </td>
+          <td class="py-3 px-4 text-center">
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${cant > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}">
+              ${cant}
+            </span>
+          </td>
+          <td class="py-3 px-4 text-right whitespace-nowrap">
+            <button onclick="abrirModalEditarArea('${areaAttr}')" class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition mr-1" title="Editar / Renombrar">
+              <i class="fa-solid fa-pencil"></i> <span class="text-xs font-bold ml-1">Editar</span>
+            </button>
+            <button onclick="eliminarAreaDesdeTabla('${areaAttr}')" class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition" title="Eliminar área vacía">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      }
+
+      if (cardsMovil) {
+        const card = document.createElement('div');
+        card.className = 'rounded-2xl border border-slate-200 bg-slate-50/60 p-3 space-y-2.5';
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-start gap-2 min-w-0 flex-1">
+              <i class="fa-solid fa-location-dot text-orange-600 mt-0.5 shrink-0 text-sm"></i>
+              <div class="min-w-0 flex-1">
+                <p class="font-bold text-slate-900 text-xs leading-snug break-words">${areaSafe}</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">${formatoCorto}</p>
+              </div>
+            </div>
+            <span class="shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${cant > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200/70 text-slate-600'}">
+              ${cant} ${cant === 1 ? 'bien' : 'bienes'}
+            </span>
+          </div>
+          <div class="flex items-center gap-2 pt-2 border-t border-slate-200/70">
+            <button type="button" onclick="abrirModalEditarArea('${areaAttr}')" class="flex-1 py-1.5 px-3 bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-pencil"></i> Editar
+            </button>
+            <button type="button" onclick="eliminarAreaDesdeTabla('${areaAttr}')" class="flex-1 py-1.5 px-3 bg-white hover:bg-red-50 text-red-600 border border-red-200 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-trash-can"></i> Eliminar
+            </button>
+          </div>
+        `;
+        cardsMovil.appendChild(card);
+      }
     });
   } catch (e) {
     console.error('Error al renderizar áreas:', e);
+    const msg = (e && e.message) ? e.message : 'No se pudo cargar el catálogo de áreas.';
+    if (tbody) tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-red-500 text-xs">${msg}</td></tr>`;
+    if (cardsMovil) cardsMovil.innerHTML = `<p class="py-6 text-center text-red-500 text-xs">${msg}</p>`;
   }
 }
 
@@ -1434,6 +1487,11 @@ function filtrarTablaAreas() {
   filas.forEach(f => {
     const texto = f.textContent.toLowerCase();
     f.style.display = texto.includes(query) ? '' : 'none';
+  });
+  const cards = document.querySelectorAll('#lista-areas-cards-movil > div');
+  cards.forEach(c => {
+    const texto = c.textContent.toLowerCase();
+    c.style.display = texto.includes(query) ? '' : 'none';
   });
 }
 
