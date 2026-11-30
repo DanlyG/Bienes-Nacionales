@@ -101,6 +101,11 @@
 html, body {
   max-width: 100vw;
   overflow-x: hidden;
+  color-scheme: light;
+}
+
+select, input, textarea {
+  color-scheme: light;
 }
 
 #app-shell, main, .view-container {

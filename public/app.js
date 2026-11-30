@@ -95,6 +95,144 @@ function cerrarConfirmacion(confirmado) {
   state.callbackConfirmacion = null;
 }
 
+/**
+ * Muestra una notificación flotante (toast) con estética clara institucional
+ */
+function mostrarNotificacionFlotante(mensaje, tipo = 'info') {
+  let contenedor = document.getElementById('toast-flotante-container');
+  if (!contenedor) {
+    contenedor = document.createElement('div');
+    contenedor.id = 'toast-flotante-container';
+    contenedor.className = 'fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-[110] flex flex-col gap-2 pointer-events-none';
+    document.body.appendChild(contenedor);
+  }
+
+  const estilos = {
+    success: 'bg-white border-emerald-300 text-slate-800 shadow-lg',
+    warning: 'bg-white border-amber-300 text-slate-800 shadow-lg',
+    error: 'bg-white border-red-300 text-slate-800 shadow-lg',
+    info: 'bg-white border-orange-300 text-slate-800 shadow-lg'
+  };
+  const iconos = {
+    success: '<i class="fa-solid fa-circle-check text-emerald-600 text-base shrink-0"></i>',
+    warning: '<i class="fa-solid fa-triangle-exclamation text-amber-500 text-base shrink-0"></i>',
+    error: '<i class="fa-solid fa-circle-xmark text-red-600 text-base shrink-0"></i>',
+    info: '<i class="fa-solid fa-circle-info text-orange-600 text-base shrink-0"></i>'
+  };
+
+  const toast = document.createElement('div');
+  toast.className = `pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-2xl border text-xs font-semibold transition-all duration-300 ${estilos[tipo] || estilos.info}`;
+  toast.innerHTML = `${iconos[tipo] || iconos.info}<span class="flex-1 leading-snug"></span>`;
+  toast.querySelector('span').textContent = mensaje;
+  contenedor.appendChild(toast);
+
+  setTimeout(() => {
+    toast.classList.add('opacity-0', 'translate-y-1');
+    setTimeout(() => toast.remove(), 300);
+  }, 4000);
+}
+
+// ==============================================================================
+// 1.1 SELECTOR PERSONALIZADO DE ESTÉTICA CLARA PARA MÓVILES
+// ==============================================================================
+let selectPersonalizadoActivo = null;
+
+function abrirModalSelectPersonalizado(selectEl) {
+  if (!selectEl || selectEl.disabled) return;
+  const modal = document.getElementById('modal-select-personalizado');
+  const tituloEl = document.getElementById('modal-select-titulo');
+  const buscadorBox = document.getElementById('modal-select-buscador-box');
+  const buscador = document.getElementById('modal-select-buscador');
+  if (!modal) return;
+
+  selectPersonalizadoActivo = selectEl;
+
+  let titulo = selectEl.getAttribute('title') || 'Seleccionar opción';
+  const parentDiv = selectEl.closest('div');
+  const label = parentDiv ? parentDiv.querySelector('label') : null;
+  if (label && label.textContent.trim()) {
+    titulo = label.textContent.trim();
+  }
+  if (tituloEl) tituloEl.textContent = titulo;
+
+  if (buscador) buscador.value = '';
+  if (buscadorBox) {
+    if (selectEl.options.length > 6) buscadorBox.classList.remove('hidden');
+    else buscadorBox.classList.add('hidden');
+  }
+
+  renderizarOpcionesSelectPersonalizado('');
+  modal.classList.remove('hidden');
+}
+
+function renderizarOpcionesSelectPersonalizado(filtroTexto) {
+  const contenedor = document.getElementById('modal-select-opciones');
+  if (!contenedor || !selectPersonalizadoActivo) return;
+
+  const q = (filtroTexto || '').trim().toLowerCase();
+  contenedor.innerHTML = '';
+
+  const opciones = Array.from(selectPersonalizadoActivo.options);
+  const filtradas = q
+    ? opciones.filter(o => o.textContent.toLowerCase().includes(q))
+    : opciones;
+
+  if (filtradas.length === 0) {
+    contenedor.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">No se encontraron opciones.</p>';
+    return;
+  }
+
+  filtradas.forEach(opt => {
+    const seleccionada = opt.value === selectPersonalizadoActivo.value;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = seleccionada
+      ? 'w-full text-left px-3.5 py-2.5 rounded-xl border border-orange-300 bg-orange-50 text-orange-800 text-xs font-bold flex items-center justify-between gap-2 transition'
+      : 'w-full text-left px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-orange-50/50 text-slate-800 text-xs font-medium flex items-center justify-between gap-2 transition';
+
+    const span = document.createElement('span');
+    span.className = 'truncate';
+    span.textContent = opt.textContent;
+    btn.appendChild(span);
+
+    if (seleccionada) {
+      const icon = document.createElement('i');
+      icon.className = 'fa-solid fa-check text-orange-600 text-xs shrink-0';
+      btn.appendChild(icon);
+    }
+
+    btn.onclick = () => {
+      selectPersonalizadoActivo.value = opt.value;
+      selectPersonalizadoActivo.dispatchEvent(new Event('change', { bubbles: true }));
+      cerrarModalSelectPersonalizado();
+    };
+    contenedor.appendChild(btn);
+  });
+}
+
+function filtrarOpcionesSelectPersonalizado() {
+  const buscador = document.getElementById('modal-select-buscador');
+  renderizarOpcionesSelectPersonalizado(buscador ? buscador.value : '');
+}
+
+function cerrarModalSelectPersonalizado() {
+  const modal = document.getElementById('modal-select-personalizado');
+  if (modal) modal.classList.add('hidden');
+  selectPersonalizadoActivo = null;
+}
+
+// Interceptar selects nativos en dispositivos móviles/táctiles para evitar el selector oscuro del SO
+document.addEventListener('mousedown', (e) => {
+  const selectEl = e.target.closest('select');
+  if (!selectEl || selectEl.disabled) return;
+  const esMovilOTactil = window.innerWidth <= 900 || window.matchMedia('(pointer: coarse)').matches;
+  if (esMovilOTactil) {
+    e.preventDefault();
+    selectEl.blur();
+    abrirModalSelectPersonalizado(selectEl);
+  }
+});
+
 // ==============================================================================
 // 2. CONTROL DE RED Y PETICIONES API (ONLINE-FIRST ESTRICTO)
 // ==============================================================================
@@ -1092,17 +1230,30 @@ async function guardarNuevoResponsable(e) {
   const nombre = document.getElementById('nuevo-resp-nombre').value.trim();
   if (!nombre) return;
 
-  if (state.responsablesRegistrados.includes(nombre)) {
+  if (state.responsablesRegistrados.some(r => r.toUpperCase() === nombre.toUpperCase())) {
     mostrarError('Custodio ya Registrado', `El responsable '${nombre}' ya existe en el directorio.`);
     return;
   }
 
-  state.responsablesRegistrados.push(nombre);
-  cerrarModalCrearResponsable();
-  mostrarExito('Custodio Registrado', `Se ha añadido '${nombre}' al directorio.`);
-  await cargarResponsablesEnFiltro();
-  if (state.subtabBaseDatos === 'responsables') {
-    await renderizarTablaResponsables();
+  try {
+    const res = await apiFetch('/api/bienes/responsables', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nombre })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      mostrarError('Error', data.error || 'No se pudo registrar el responsable.');
+      return;
+    }
+    cerrarModalCrearResponsable();
+    mostrarExito('Custodio Registrado', `Se ha añadido '${nombre}' al directorio.`);
+    await cargarResponsablesEnFiltro();
+    if (state.subtabBaseDatos === 'responsables') {
+      await renderizarTablaResponsables();
+    }
+  } catch (err) {
+    mostrarError('Error', err.message || 'No se pudo registrar el responsable.');
   }
 }
 
@@ -1856,7 +2007,10 @@ async function verFichaBien(id) {
     document.getElementById('edit-costo').value = b.costo || 0.0;
     document.getElementById('edit-estado').value = b.estado;
     document.getElementById('edit-unidad-trabajo').value = b.unidad_trabajo;
-    document.getElementById('edit-responsable').value = b.responsable_uso || '';
+    if (!state.responsablesRegistrados || state.responsablesRegistrados.length === 0) {
+      await cargarResponsablesEnFiltro();
+    }
+    poblarSelectResponsablesEdit(b.responsable_uso || '');
     document.getElementById('edit-observaciones').value = b.observaciones || '';
 
     const badgeEstado = document.getElementById('detalle-badge-estado');
@@ -1951,6 +2105,64 @@ function cancelarEdicionConsciente() {
   const cintillo = document.getElementById('cintillo-modo-edicion');
   if (cintillo) cintillo.classList.add('hidden');
   document.getElementById('botones-edicion-consciente').classList.add('hidden');
+  const nuevoRespBox = document.getElementById('edit-responsable-nuevo-box');
+  if (nuevoRespBox) nuevoRespBox.classList.add('hidden');
+}
+
+function poblarSelectResponsablesEdit(valorSeleccionado = '') {
+  const select = document.getElementById('edit-responsable');
+  const nuevoBox = document.getElementById('edit-responsable-nuevo-box');
+  const nuevoInput = document.getElementById('edit-responsable-nuevo-input');
+  if (nuevoBox) nuevoBox.classList.add('hidden');
+  if (nuevoInput) nuevoInput.value = '';
+  if (!select) return;
+
+  const lista = Array.isArray(state.responsablesRegistrados) ? [...state.responsablesRegistrados] : [];
+  if (valorSeleccionado && !lista.includes(valorSeleccionado)) {
+    lista.push(valorSeleccionado);
+    lista.sort((a, b) => a.localeCompare(b));
+  }
+
+  select.innerHTML = '<option value="">-- Sin responsable asignado --</option>';
+  lista.forEach(resp => {
+    const opt = document.createElement('option');
+    opt.value = resp;
+    opt.textContent = resp;
+    select.appendChild(opt);
+  });
+
+  const optNuevo = document.createElement('option');
+  optNuevo.value = '__NUEVO__';
+  optNuevo.textContent = '+ Añadir nuevo responsable...';
+  select.appendChild(optNuevo);
+
+  select.value = valorSeleccionado || '';
+}
+
+function manejarCambioResponsableEdit(selectEl) {
+  const nuevoBox = document.getElementById('edit-responsable-nuevo-box');
+  const nuevoInput = document.getElementById('edit-responsable-nuevo-input');
+  if (!selectEl || !nuevoBox) return;
+
+  if (selectEl.value === '__NUEVO__') {
+    nuevoBox.classList.remove('hidden');
+    if (nuevoInput) {
+      nuevoInput.value = '';
+      nuevoInput.focus();
+    }
+  } else {
+    nuevoBox.classList.add('hidden');
+    if (nuevoInput) nuevoInput.value = '';
+  }
+}
+
+function cancelarNuevoResponsableEdit() {
+  const select = document.getElementById('edit-responsable');
+  const nuevoBox = document.getElementById('edit-responsable-nuevo-box');
+  const nuevoInput = document.getElementById('edit-responsable-nuevo-input');
+  if (nuevoBox) nuevoBox.classList.add('hidden');
+  if (nuevoInput) nuevoInput.value = '';
+  if (select) select.value = '';
 }
 
 function cerrarModalDetalle() {
@@ -1961,6 +2173,33 @@ function cerrarModalDetalle() {
 async function guardarEdicionConsciente(e) {
   e.preventDefault();
   const id = document.getElementById('edit-bien-id').value;
+
+  const selectResp = document.getElementById('edit-responsable');
+  const nuevoRespInput = document.getElementById('edit-responsable-nuevo-input');
+  let responsableFinal = selectResp ? selectResp.value.trim() : '';
+  let esNuevoResponsable = false;
+
+  if (responsableFinal === '__NUEVO__') {
+    responsableFinal = nuevoRespInput ? nuevoRespInput.value.trim() : '';
+    if (!responsableFinal) {
+      mostrarError('Responsable Requerido', 'Escriba el nombre del nuevo responsable o seleccione uno de la lista.');
+      if (nuevoRespInput) nuevoRespInput.focus();
+      return;
+    }
+    esNuevoResponsable = true;
+  }
+
+  if (esNuevoResponsable) {
+    try {
+      await apiFetch('/api/bienes/responsables', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nombre: responsableFinal })
+      });
+    } catch (errResp) {
+      console.warn('Aviso al registrar responsable en catálogo:', errResp.message);
+    }
+  }
 
   const payload = {
     descripcion: document.getElementById('edit-descripcion').value.trim(),
@@ -1973,7 +2212,7 @@ async function guardarEdicionConsciente(e) {
     costo: parseFloat(document.getElementById('edit-costo').value) || 0.0,
     estado: document.getElementById('edit-estado').value,
     unidad_trabajo: document.getElementById('edit-unidad-trabajo').value.trim(),
-    responsable_uso: document.getElementById('edit-responsable').value.trim(),
+    responsable_uso: responsableFinal,
     observaciones: document.getElementById('edit-observaciones').value.trim(),
     codigo_qr: document.getElementById('edit-codigo-qr').value.trim() || null
   };
@@ -1993,6 +2232,7 @@ async function guardarEdicionConsciente(e) {
 
     mostrarExito('Guardado con Éxito', 'Las modificaciones se han aplicado y registrado en el historial.');
     cerrarModalDetalle();
+    await cargarResponsablesEnFiltro();
     cargarListaBienes();
     cargarDashboard();
 
@@ -2644,12 +2884,13 @@ async function generarEImprimirQr() {
   try {
     const res = await apiFetch('/api/qr/generar', {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ cantidad, prefijo: 'QR' })
     });
     const data = await res.json();
 
     if (!res.ok || !data.success) {
-      mostrarError('Error al Generar', data.error || 'No se pudo generar el lote de códigos QR.');
+      mostrarError('Error al Generar', data.mensaje || data.error || 'No se pudo generar el lote de códigos QR.');
       return;
     }
 
@@ -2660,10 +2901,9 @@ async function generarEImprimirQr() {
     await cargarListadoQr();
 
     // Abrir ventana de impresión / PDF con medidas exactas de 2.5 x 2.5 cm
-    const urlImpresion = `/api/qr/imprimir-hoja?desde=${encodeURIComponent(data.rango.desde)}&hasta=${encodeURIComponent(data.rango.hasta)}`;
-    window.open(urlImpresion, '_blank');
+    abrirVentanaImpresionQr(`desde=${encodeURIComponent(data.rango.desde)}&hasta=${encodeURIComponent(data.rango.hasta)}`);
   } catch (error) {
-    mostrarError('Error de Conexión', error.message);
+    mostrarError('Error al Generar Etiquetas', error.message || 'Ocurrió un error inesperado al generar las etiquetas.');
   } finally {
     if (btn) {
       btn.disabled = false;
@@ -2688,12 +2928,13 @@ async function generarLoteQrSoloBd() {
   try {
     const res = await apiFetch('/api/qr/generar', {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ cantidad, prefijo: 'QR' })
     });
     const data = await res.json();
 
     if (!res.ok || !data.success) {
-      mostrarError('Error al Registrar', data.error || 'No se pudo registrar el lote de códigos QR.');
+      mostrarError('Error al Registrar', data.mensaje || data.error || 'No se pudo registrar el lote de códigos QR.');
       return;
     }
 
@@ -2701,7 +2942,7 @@ async function generarLoteQrSoloBd() {
     await cargarEstadoQr();
     await cargarListadoQr();
   } catch (error) {
-    mostrarError('Error', error.message);
+    mostrarError('Error al Registrar Códigos', error.message || 'Ocurrió un error inesperado.');
   } finally {
     if (btn) {
       btn.disabled = false;
@@ -2718,7 +2959,16 @@ state.qrItemsCache = [];
 let temporizadorDebounceConsultaQr = null;
 
 /**
- * Consulta en tiempo real los datos del código QR tipeado en el campo de reimpresión
+ * Formatea un número entero a código QR institucional (ej: 1 -> QR001, 3 -> QR003)
+ */
+function formatearNumeroAQr(num) {
+  const n = parseInt(num, 10);
+  if (isNaN(n) || n < 1) return '';
+  return `QR${String(n).padStart(3, '0')}`;
+}
+
+/**
+ * Consulta en tiempo real los datos del código QR o rango tipeado en Desde / Hasta
  */
 function consultarQrReimpresionDebounced() {
   clearTimeout(temporizadorDebounceConsultaQr);
@@ -2726,54 +2976,62 @@ function consultarQrReimpresionDebounced() {
 }
 
 async function consultarQrParaReimpresionInput() {
-  const input = document.getElementById('input-reimprimir-qr');
+  const inputDesde = document.getElementById('input-reimprimir-desde');
+  const inputHasta = document.getElementById('input-reimprimir-hasta');
   const box = document.getElementById('box-info-reimpresion');
-  if (!input || !box) return;
+  if (!inputDesde || !box) return;
 
-  const raw = input.value.trim();
-  if (!raw) {
+  const rawDesde = inputDesde.value.trim();
+  const rawHasta = inputHasta ? inputHasta.value.trim() : '';
+
+  if (!rawDesde) {
     box.classList.add('hidden');
     box.innerHTML = '';
     return;
   }
 
-  // Detectar si es un rango (ej: QR001-QR010 o QR001 al QR010)
-  const matchRango = raw.match(/^(QR[\-_ ]?\d+)\s*(?:[-–aA]|al)\s*(QR[\-_ ]?\d+)$/i);
-  if (matchRango) {
-    const c1 = matchRango[1].toUpperCase().replace(/\s+/g, '');
-    const c2 = matchRango[2].toUpperCase().replace(/\s+/g, '');
+  const numDesde = parseInt(rawDesde, 10);
+  const codDesde = formatearNumeroAQr(numDesde);
+  if (!codDesde) {
+    box.classList.add('hidden');
+    box.innerHTML = '';
+    return;
+  }
+
+  // Si Hasta tiene un número válido, mostrar vista previa de rango
+  if (rawHasta !== '') {
+    const numHasta = parseInt(rawHasta, 10);
+    const codHasta = formatearNumeroAQr(numHasta);
+    if (!codHasta || numHasta < numDesde) {
+      box.className = 'p-3.5 rounded-xl border border-amber-200 bg-amber-50/90 text-amber-900 text-xs block';
+      box.innerHTML = `
+        <div class="flex items-start gap-2.5">
+          <i class="fa-solid fa-triangle-exclamation text-amber-600 text-sm mt-0.5 shrink-0"></i>
+          <div>
+            <p class="font-bold">Rango inválido</p>
+            <p class="text-slate-600 mt-0.5">El número <strong>Hasta</strong> debe ser mayor o igual al número <strong>Desde</strong>.</p>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
     box.className = 'p-3.5 rounded-xl border border-blue-200 bg-blue-50/80 text-blue-900 text-xs block';
     box.innerHTML = `
       <div class="flex items-start gap-2.5">
         <i class="fa-solid fa-layer-group text-blue-600 text-sm mt-0.5 shrink-0"></i>
         <div>
-          <p class="font-bold">Rango para reimpresión: ${c1} al ${c2}</p>
-          <p class="text-slate-600 mt-0.5">Se generará una cuadrícula organizada de etiquetas tamaño 2.5x2.5 cm lista para imprimir o guardar como PDF.</p>
+          <p class="font-bold">Rango para reimpresión: ${codDesde} al ${codHasta}</p>
+          <p class="text-slate-600 mt-0.5">Se generará una cuadrícula organizada de ${(numHasta - numDesde + 1)} etiqueta(s) tamaño 2.5x2.5 cm lista para imprimir o guardar como PDF.</p>
         </div>
       </div>
     `;
     return;
   }
 
-  // Detectar si son varios separados por comas
-  if (raw.includes(',')) {
-    const lista = raw.split(',').map(s => s.trim().toUpperCase().replace(/\s+/g, '')).filter(Boolean);
-    box.className = 'p-3.5 rounded-xl border border-blue-200 bg-blue-50/80 text-blue-900 text-xs block';
-    box.innerHTML = `
-      <div class="flex items-start gap-2.5">
-        <i class="fa-solid fa-tags text-blue-600 text-sm mt-0.5 shrink-0"></i>
-        <div>
-          <p class="font-bold">Lista de ${lista.length} etiquetas a reimprimir</p>
-          <p class="text-slate-600 mt-0.5">Códigos: <span class="font-mono font-bold">${lista.join(', ')}</span></p>
-        </div>
-      </div>
-    `;
-    return;
-  }
-
-  // Es un código individual: consultar al servidor para mostrar el estado y asignación
+  // Si Hasta está vacío: consultar código individual al servidor
   try {
-    const res = await apiFetch(`/api/qr/consultar?codigo=${encodeURIComponent(raw)}`);
+    const res = await apiFetch(`/api/qr/consultar?codigo=${encodeURIComponent(codDesde)}`);
     if (!res.ok) {
       box.classList.add('hidden');
       return;
@@ -2828,40 +3086,38 @@ async function consultarQrParaReimpresionInput() {
 }
 
 /**
- * Ejecuta la reimpresión desde el campo de texto (individual, rango o lista)
+ * Ejecuta la reimpresión desde las casillas numéricas Desde y Hasta
  */
 function ejecutarReimpresionQr() {
-  const input = document.getElementById('input-reimprimir-qr');
-  const raw = input ? input.value.trim() : '';
-  if (!raw) {
-    mostrarError('Código Requerido', 'Por favor escriba el código QR (ej: QR001), un rango (ej: QR001-QR010) o varios separados por comas.');
-    if (input) input.focus();
+  const inputDesde = document.getElementById('input-reimprimir-desde');
+  const inputHasta = document.getElementById('input-reimprimir-hasta');
+
+  const rawDesde = inputDesde ? inputDesde.value.trim() : '';
+  const rawHasta = inputHasta ? inputHasta.value.trim() : '';
+
+  const numDesde = parseInt(rawDesde, 10);
+  const codDesde = formatearNumeroAQr(numDesde);
+  if (!codDesde) {
+    mostrarError('Número Requerido', 'Ingrese un número válido en el campo "Desde" (ej: 1 para QR001).');
+    if (inputDesde) inputDesde.focus();
     return;
   }
 
-  // Detectar rango (ej: QR001 al QR010 o QR001-QR010)
-  const matchRango = raw.match(/^(QR[\-_ ]?\d+)\s*(?:[-–aA]|al)\s*(QR[\-_ ]?\d+)$/i);
-  if (matchRango) {
-    const c1 = matchRango[1].toUpperCase().replace(/\s+/g, '');
-    const c2 = matchRango[2].toUpperCase().replace(/\s+/g, '');
-    abrirVentanaImpresionQr(`desde=${encodeURIComponent(c1)}&hasta=${encodeURIComponent(c2)}&reimpresion=1`);
+  // Si Hasta queda vacío, reimprimir únicamente el código correspondiente a Desde
+  if (rawHasta === '') {
+    abrirVentanaImpresionQr(`codigo=${encodeURIComponent(codDesde)}&reimpresion=1`);
     return;
   }
 
-  // Detectar si son varios separados por comas
-  if (raw.includes(',')) {
-    const lista = raw.split(',').map(s => s.trim().toUpperCase().replace(/\s+/g, '')).filter(Boolean);
-    if (lista.length === 0) {
-      mostrarError('Formato Inválido', 'No se encontraron códigos válidos en la lista.');
-      return;
-    }
-    abrirVentanaImpresionQr(`codigos=${encodeURIComponent(lista.join(','))}&reimpresion=1`);
+  const numHasta = parseInt(rawHasta, 10);
+  const codHasta = formatearNumeroAQr(numHasta);
+  if (!codHasta || numHasta < numDesde) {
+    mostrarError('Rango Inválido', 'El número en "Hasta" debe ser mayor o igual al número en "Desde".');
+    if (inputHasta) inputHasta.focus();
     return;
   }
 
-  // Código individual
-  const codLimpio = raw.toUpperCase().replace(/\s+/g, '');
-  abrirVentanaImpresionQr(`codigo=${encodeURIComponent(codLimpio)}&reimpresion=1`);
+  abrirVentanaImpresionQr(`desde=${encodeURIComponent(codDesde)}&hasta=${encodeURIComponent(codHasta)}&reimpresion=1`);
 }
 
 /**
@@ -2876,7 +3132,7 @@ function reimprimirQrIndividual(codigo) {
  * Abre la ventana o pestaña de impresión de etiquetas PDF (2.5x2.5 cm)
  */
 function abrirVentanaImpresionQr(queryParams) {
-  const token = localStorage.getItem('token') || '';
+  const token = state.token || localStorage.getItem('sigr_token') || '';
   const separador = queryParams.includes('?') ? '&' : '?';
   const urlFinal = `/api/qr/imprimir-hoja${separador}${queryParams}${token ? '&token=' + encodeURIComponent(token) : ''}`;
   window.open(urlFinal, '_blank');

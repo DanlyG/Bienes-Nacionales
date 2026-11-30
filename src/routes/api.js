@@ -81,6 +81,7 @@ router.get('/dashboard/resumen', verificarAutenticacion, statsController.obtener
 router.get('/bienes', verificarAutenticacion, bienesController.listarBienes);
 router.get('/bienes/buscar', verificarAutenticacion, bienesController.buscarPorCodigo);
 router.get('/bienes/responsables', verificarAutenticacion, bienesController.listarResponsables);
+router.post('/bienes/responsables', verificarAutenticacion, bienesController.crearResponsable);
 router.put('/bienes/responsables/unificar', verificarAutenticacion, autorizarRoles('administrador', 'root'), bienesController.unificarResponsable);
 router.post('/bienes/responsables/unificar', verificarAutenticacion, autorizarRoles('administrador', 'root'), bienesController.unificarResponsable);
 router.get('/bienes/areas', verificarAutenticacion, bienesController.listarAreas);

@@ -310,33 +310,33 @@
            Pantalla 2: Acciones Principales / Rápidas (5 Tarjetas de Acción)
            Swipe left / Swipe right con indicador visual de posición
            ============================================================================== -->
-      <div id="view-dashboard" class="space-y-3 sm:space-y-6 max-w-7xl mx-auto overflow-x-hidden">
+      <div id="view-dashboard" class="space-y-2 sm:space-y-6 max-w-7xl mx-auto overflow-x-hidden">
         
         <!-- Paginador / Switcher de 2 Pantallas en Móvil -->
-        <div class="sm:hidden flex items-center justify-between bg-white p-1 rounded-2xl border border-slate-200 shadow-xs mb-1">
-          <button id="carrusel-tab-resumen" onclick="irACarruselSlide(0)" class="flex-1 py-2 px-3 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 bg-orange-600 text-white shadow-xs whitespace-nowrap">
+        <div class="sm:hidden flex items-center justify-between bg-white p-1 rounded-2xl border border-slate-200 shadow-xs">
+          <button id="carrusel-tab-resumen" onclick="irACarruselSlide(0)" class="flex-1 py-1.5 px-2.5 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 bg-orange-600 text-white shadow-xs whitespace-nowrap">
             <i class="fa-solid fa-chart-pie text-xs"></i>
             <span>Resumen</span>
           </button>
-          <button id="carrusel-tab-acciones" onclick="irACarruselSlide(1)" class="flex-1 py-2 px-3 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 text-slate-500 hover:text-slate-800 whitespace-nowrap">
+          <button id="carrusel-tab-acciones" onclick="irACarruselSlide(1)" class="flex-1 py-1.5 px-2.5 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 text-slate-500 hover:text-slate-800 whitespace-nowrap">
             <i class="fa-solid fa-bolt text-xs"></i>
             <span>Acciones Rápidas</span>
           </button>
         </div>
 
         <!-- Indicador de Puntos (Dots) del Carrusel en Móvil -->
-        <div class="sm:hidden flex justify-center items-center gap-1.5 mb-2">
-          <button onclick="irACarruselSlide(0)" id="carrusel-dot-0" class="w-6 h-2 rounded-full bg-orange-600 transition-all duration-300" aria-label="Pantalla 1: Resumen de Inventario"></button>
-          <button onclick="irACarruselSlide(1)" id="carrusel-dot-1" class="w-2 h-2 rounded-full bg-slate-300 hover:bg-slate-400 transition-all duration-300" aria-label="Pantalla 2: Acciones Principales"></button>
+        <div class="sm:hidden flex justify-center items-center gap-1.5">
+          <button onclick="irACarruselSlide(0)" id="carrusel-dot-0" class="w-6 h-1.5 rounded-full bg-orange-600 transition-all duration-300" aria-label="Pantalla 1: Resumen de Inventario"></button>
+          <button onclick="irACarruselSlide(1)" id="carrusel-dot-1" class="w-2 h-1.5 rounded-full bg-slate-300 hover:bg-slate-400 transition-all duration-300" aria-label="Pantalla 2: Acciones Principales"></button>
         </div>
 
         <!-- Contenedor Deslizable del Carrusel (Móvil horizontal con swipe / Desktop apilado responsivo) -->
-        <div id="carrusel-dashboard" class="flex sm:flex-col overflow-x-auto sm:overflow-visible snap-x snap-mandatory no-scrollbar gap-4 sm:gap-6 pb-2 transition-all">
+        <div id="carrusel-dashboard" class="flex sm:flex-col overflow-x-auto sm:overflow-visible snap-x snap-mandatory no-scrollbar gap-3 sm:gap-6 pb-1 sm:pb-2 transition-all">
           
           <!-- PANTALLA 1: RESUMEN DE INVENTARIO -->
-          <div id="carrusel-slide-0" class="w-full min-w-full sm:min-w-0 snap-center space-y-2 flex-shrink-0 sm:flex-shrink">
+          <div id="carrusel-slide-0" class="w-full min-w-full sm:min-w-0 snap-center space-y-1.5 sm:space-y-2 flex-shrink-0 sm:flex-shrink">
             <div class="flex items-center justify-between px-1">
-              <h3 class="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <h3 class="text-[11px] sm:text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                 <i class="fa-solid fa-chart-pie text-orange-600"></i> Resumen de Inventario
               </h3>
               <span class="text-[11px] text-slate-400 sm:inline hidden">Toque una tarjeta para filtrar</span>
@@ -345,42 +345,42 @@
               </span>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
               <!-- Tarjeta 1: Total Bienes Activos -->
               <button onclick="filtrarInventarioPorEstado('TODOS')"
-                class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between hover:border-orange-400 hover:shadow-md transition text-left w-full group cursor-pointer">
+                class="bg-white p-3 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between hover:border-orange-400 hover:shadow-md transition text-left w-full group cursor-pointer">
                 <div class="min-w-0 flex-1 pr-2">
-                  <p class="text-xs font-bold text-slate-500 uppercase tracking-wider group-hover:text-orange-600 transition truncate">Total de Bienes</p>
-                  <h3 id="stat-total-activos" class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">0</h3>
-                  <p class="text-[11px] text-slate-400 mt-0.5 truncate">Ver inventario completo →</p>
+                  <p class="text-[11px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider group-hover:text-orange-600 transition truncate">Total de Bienes</p>
+                  <h3 id="stat-total-activos" class="text-xl sm:text-3xl font-black text-slate-900 mt-0.5 sm:mt-1">0</h3>
+                  <p class="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 truncate">Ver inventario completo →</p>
                 </div>
-                <div class="w-11 h-11 sm:w-12 sm:h-12 bg-orange-100 rounded-2xl flex items-center justify-center text-orange-600 text-lg sm:text-xl group-hover:scale-110 transition flex-shrink-0">
+                <div class="w-10 h-10 sm:w-12 sm:h-12 bg-orange-100 rounded-2xl flex items-center justify-center text-orange-600 text-base sm:text-xl group-hover:scale-110 transition flex-shrink-0">
                   <i class="fa-solid fa-boxes-stacked"></i>
                 </div>
               </button>
 
               <!-- Tarjeta 2: Total OPERATIVOS -->
               <button onclick="filtrarInventarioPorEstado('OPERATIVO')"
-                class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between hover:border-emerald-400 hover:shadow-md transition text-left w-full group cursor-pointer">
+                class="bg-white p-3 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between hover:border-emerald-400 hover:shadow-md transition text-left w-full group cursor-pointer">
                 <div class="min-w-0 flex-1 pr-2">
-                  <p class="text-xs font-bold text-emerald-600 uppercase tracking-wider truncate">Total Operativos</p>
-                  <h3 id="stat-total-operativos" class="text-2xl sm:text-3xl font-black text-emerald-600 mt-1">0</h3>
-                  <p class="text-[11px] text-slate-400 mt-0.5 truncate">Ver solo operativos →</p>
+                  <p class="text-[11px] sm:text-xs font-bold text-emerald-600 uppercase tracking-wider truncate">Total Operativos</p>
+                  <h3 id="stat-total-operativos" class="text-xl sm:text-3xl font-black text-emerald-600 mt-0.5 sm:mt-1">0</h3>
+                  <p class="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 truncate">Ver solo operativos →</p>
                 </div>
-                <div class="w-11 h-11 sm:w-12 sm:h-12 bg-emerald-100 rounded-2xl flex items-center justify-center text-emerald-600 text-lg sm:text-xl group-hover:scale-110 transition flex-shrink-0">
+                <div class="w-10 h-10 sm:w-12 sm:h-12 bg-emerald-100 rounded-2xl flex items-center justify-center text-emerald-600 text-base sm:text-xl group-hover:scale-110 transition flex-shrink-0">
                   <i class="fa-solid fa-circle-check"></i>
                 </div>
               </button>
 
               <!-- Tarjeta 3: Total INOPERATIVOS (No Operativos) -->
               <button onclick="filtrarInventarioPorEstado('INOPERATIVO')"
-                class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between hover:border-amber-400 hover:shadow-md transition text-left w-full group cursor-pointer">
+                class="bg-white p-3 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between hover:border-amber-400 hover:shadow-md transition text-left w-full group cursor-pointer">
                 <div class="min-w-0 flex-1 pr-2">
-                  <p class="text-xs font-bold text-amber-600 uppercase tracking-wider truncate">Total No Operativos</p>
-                  <h3 id="stat-total-inoperativos" class="text-2xl sm:text-3xl font-black text-amber-600 mt-1">0</h3>
-                  <p class="text-[11px] text-slate-400 mt-0.5 truncate">Ver solo inoperativos →</p>
+                  <p class="text-[11px] sm:text-xs font-bold text-amber-600 uppercase tracking-wider truncate">Total No Operativos</p>
+                  <h3 id="stat-total-inoperativos" class="text-xl sm:text-3xl font-black text-amber-600 mt-0.5 sm:mt-1">0</h3>
+                  <p class="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 truncate">Ver solo inoperativos →</p>
                 </div>
-                <div class="w-11 h-11 sm:w-12 sm:h-12 bg-amber-100 rounded-2xl flex items-center justify-center text-amber-600 text-lg sm:text-xl group-hover:scale-110 transition flex-shrink-0">
+                <div class="w-10 h-10 sm:w-12 sm:h-12 bg-amber-100 rounded-2xl flex items-center justify-center text-amber-600 text-base sm:text-xl group-hover:scale-110 transition flex-shrink-0">
                   <i class="fa-solid fa-triangle-exclamation"></i>
                 </div>
               </button>
@@ -388,9 +388,9 @@
           </div>
 
           <!-- PANTALLA 2: ACCIONES PRINCIPALES / ACCIONES RÁPIDAS -->
-          <div id="carrusel-slide-1" class="w-full min-w-full sm:min-w-0 snap-center space-y-2 flex-shrink-0 sm:flex-shrink">
+          <div id="carrusel-slide-1" class="w-full min-w-full sm:min-w-0 snap-center space-y-1.5 sm:space-y-2 flex-shrink-0 sm:flex-shrink">
             <div class="flex items-center justify-between px-1">
-              <h3 class="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <h3 class="text-[11px] sm:text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                 <i class="fa-solid fa-bolt text-orange-600"></i> Acciones Rápidas
               </h3>
               <span class="text-[10px] text-orange-600 font-bold sm:hidden flex items-center gap-1">
@@ -398,58 +398,58 @@
               </span>
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3">
               <!-- Tarjeta 1: Escáner de Códigos de Barras -->
-              <button onclick="navegarA('qr')" class="bg-gradient-to-br from-orange-500 to-orange-600 text-white p-4 rounded-2xl shadow-md hover:shadow-lg transition text-left flex flex-col justify-between h-28 group">
-                <div class="w-8 h-8 bg-white/20 rounded-xl flex items-center justify-center text-base">
+              <button onclick="navegarA('qr')" class="bg-gradient-to-br from-orange-500 to-orange-600 text-white p-2.5 sm:p-4 rounded-2xl shadow-md hover:shadow-lg transition text-left flex flex-col justify-between h-20 sm:h-28 group">
+                <div class="w-7 h-7 sm:w-8 sm:h-8 bg-white/20 rounded-xl flex items-center justify-center text-sm sm:text-base">
                   <i class="fa-solid fa-barcode"></i>
                 </div>
                 <div>
-                  <span class="text-[11px] text-orange-100 font-medium">Cámara Móvil</span>
+                  <span class="text-[10px] sm:text-[11px] text-orange-100 font-medium block leading-tight">Cámara Móvil</span>
                   <p class="text-xs sm:text-sm font-bold leading-tight">Escanear</p>
                 </div>
               </button>
 
               <!-- Tarjeta 2: Buscar Bien -->
-              <button onclick="abrirModalBuscarBienEstetico()" class="bg-white border border-slate-200 text-slate-800 p-4 rounded-2xl shadow-xs hover:border-orange-500 transition text-left flex flex-col justify-between h-28 group">
-                <div class="w-8 h-8 bg-orange-50 rounded-xl flex items-center justify-center text-orange-600 text-base">
+              <button onclick="abrirModalBuscarBienEstetico()" class="bg-white border border-slate-200 text-slate-800 p-2.5 sm:p-4 rounded-2xl shadow-xs hover:border-orange-500 transition text-left flex flex-col justify-between h-20 sm:h-28 group">
+                <div class="w-7 h-7 sm:w-8 sm:h-8 bg-orange-50 rounded-xl flex items-center justify-center text-orange-600 text-sm sm:text-base">
                   <i class="fa-solid fa-magnifying-glass"></i>
                 </div>
                 <div>
-                  <span class="text-[11px] text-slate-500 font-medium">Búsqueda Directa</span>
+                  <span class="text-[10px] sm:text-[11px] text-slate-500 font-medium block leading-tight">Búsqueda Directa</span>
                   <p class="text-xs sm:text-sm font-bold text-slate-900 leading-tight">Buscar Bien</p>
                 </div>
               </button>
 
               <!-- Tarjeta 3: Nuevo Bien -->
-              <button onclick="abrirModalNuevoBien()" class="bg-white border border-slate-200 text-slate-800 p-4 rounded-2xl shadow-xs hover:border-purple-500 transition text-left flex flex-col justify-between h-28 group">
-                <div class="w-8 h-8 bg-purple-50 rounded-xl flex items-center justify-center text-purple-600 text-base">
+              <button onclick="abrirModalNuevoBien()" class="bg-white border border-slate-200 text-slate-800 p-2.5 sm:p-4 rounded-2xl shadow-xs hover:border-purple-500 transition text-left flex flex-col justify-between h-20 sm:h-28 group">
+                <div class="w-7 h-7 sm:w-8 sm:h-8 bg-purple-50 rounded-xl flex items-center justify-center text-purple-600 text-sm sm:text-base">
                   <i class="fa-solid fa-plus"></i>
                 </div>
                 <div>
-                  <span class="text-[11px] text-slate-500 font-medium">Alta Manual</span>
+                  <span class="text-[10px] sm:text-[11px] text-slate-500 font-medium block leading-tight">Alta Manual</span>
                   <p class="text-xs sm:text-sm font-bold text-slate-900 leading-tight">Nuevo Bien</p>
                 </div>
               </button>
 
               <!-- Tarjeta 4: Ver Base de Datos -->
-              <button onclick="navegarA('inventario')" class="bg-white border border-slate-200 text-slate-800 p-4 rounded-2xl shadow-xs hover:border-slate-400 transition text-left flex flex-col justify-between h-28 group">
-                <div class="w-8 h-8 bg-slate-100 rounded-xl flex items-center justify-center text-slate-700 text-base">
+              <button onclick="navegarA('inventario')" class="bg-white border border-slate-200 text-slate-800 p-2.5 sm:p-4 rounded-2xl shadow-xs hover:border-slate-400 transition text-left flex flex-col justify-between h-20 sm:h-28 group">
+                <div class="w-7 h-7 sm:w-8 sm:h-8 bg-slate-100 rounded-xl flex items-center justify-center text-slate-700 text-sm sm:text-base">
                   <i class="fa-solid fa-table-list"></i>
                 </div>
                 <div>
-                  <span class="text-[11px] text-slate-500 font-medium">Inventario Completo</span>
+                  <span class="text-[10px] sm:text-[11px] text-slate-500 font-medium block leading-tight">Inventario Completo</span>
                   <p class="text-xs sm:text-sm font-bold text-slate-900 leading-tight">Ver Base de Datos</p>
                 </div>
               </button>
 
               <!-- Tarjeta 5: Traslado por Lote -->
-              <button onclick="navegarA('traslado')" class="col-span-2 sm:col-span-1 bg-white border border-slate-200 text-slate-800 p-4 rounded-2xl shadow-xs hover:border-purple-400 transition text-left flex flex-col justify-between h-28 group">
-                <div class="w-8 h-8 bg-purple-50 rounded-xl flex items-center justify-center text-purple-600 text-base">
+              <button onclick="navegarA('traslado')" class="col-span-2 sm:col-span-1 bg-white border border-slate-200 text-slate-800 p-2.5 sm:p-4 rounded-2xl shadow-xs hover:border-purple-400 transition text-left flex flex-row sm:flex-col items-center sm:items-start justify-start sm:justify-between gap-2.5 sm:gap-0 h-14 sm:h-28 group">
+                <div class="w-7 h-7 sm:w-8 sm:h-8 bg-purple-50 rounded-xl flex items-center justify-center text-purple-600 text-sm sm:text-base shrink-0">
                   <i class="fa-solid fa-truck-ramp-box"></i>
                 </div>
-                <div>
-                  <span class="text-[11px] text-slate-500 font-medium">Reubicación Masiva</span>
+                <div class="min-w-0">
+                  <span class="text-[10px] sm:text-[11px] text-slate-500 font-medium block leading-tight">Reubicación Masiva</span>
                   <p class="text-xs sm:text-sm font-bold text-slate-900 leading-tight">Traslado por Lote</p>
                 </div>
               </button>
@@ -473,18 +473,18 @@
         </div>
 
         <!-- Pestañas Superiores de Base de Datos (Bienes, Responsables y Áreas) -->
-        <div class="flex items-center gap-1.5 p-1.5 bg-slate-100 rounded-2xl border border-slate-200">
+        <div class="flex items-center gap-1 sm:gap-1.5 p-1 sm:p-1.5 bg-slate-100 rounded-2xl border border-slate-200 w-full max-w-full overflow-hidden">
           <button onclick="cambiarSubtabBaseDatos('bienes')" id="btn-bd-tab-bienes"
-            class="flex-1 py-2.5 px-3 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 bg-white text-orange-600 shadow-xs">
-            <i class="fa-solid fa-boxes-stacked"></i> <span>Bienes (Inventario)</span>
+            class="flex-1 min-w-0 py-2 sm:py-2.5 px-1.5 sm:px-3 text-[10px] sm:text-xs font-bold rounded-xl transition flex items-center justify-center gap-1 sm:gap-2 bg-white text-orange-600 shadow-xs">
+            <i class="fa-solid fa-boxes-stacked shrink-0"></i> <span class="truncate">Bienes (Inventario)</span>
           </button>
           <button onclick="cambiarSubtabBaseDatos('responsables')" id="btn-bd-tab-responsables"
-            class="flex-1 py-2.5 px-3 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900">
-            <i class="fa-solid fa-users"></i> <span>Responsables</span>
+            class="flex-1 min-w-0 py-2 sm:py-2.5 px-1.5 sm:px-3 text-[10px] sm:text-xs font-bold rounded-xl transition flex items-center justify-center gap-1 sm:gap-2 text-slate-600 hover:text-slate-900">
+            <i class="fa-solid fa-users shrink-0"></i> <span class="truncate">Responsables</span>
           </button>
           <button onclick="cambiarSubtabBaseDatos('areas')" id="btn-bd-tab-areas"
-            class="flex-1 py-2.5 px-3 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900">
-            <i class="fa-solid fa-location-dot"></i> <span>Áreas</span>
+            class="flex-1 min-w-0 py-2 sm:py-2.5 px-1.5 sm:px-3 text-[10px] sm:text-xs font-bold rounded-xl transition flex items-center justify-center gap-1 sm:gap-2 text-slate-600 hover:text-slate-900">
+            <i class="fa-solid fa-location-dot shrink-0"></i> <span class="truncate">Áreas</span>
           </button>
         </div>
 
@@ -683,52 +683,52 @@
       <!-- ==============================================================================
            VISTA 3: ESCÁNER DUAL (BARRAS Y QR) Y GENERADOR DE CÓDIGOS QR GENÉRICOS
            ============================================================================== -->
-      <div id="view-qr" class="hidden space-y-4 sm:space-y-6 max-w-2xl mx-auto">
+      <div id="view-qr" class="hidden space-y-2.5 sm:space-y-6 max-w-2xl mx-auto overflow-x-hidden">
         
         <!-- Barra Superior: Retroceso y Selector de Pestañas -->
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <button onclick="navegarA('dashboard')" class="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-orange-600 bg-white border border-slate-200 px-3.5 py-2 rounded-xl shadow-xs transition w-fit">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 w-full">
+          <button onclick="navegarA('dashboard')" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-orange-600 bg-white border border-slate-200 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl shadow-xs transition w-fit">
             <i class="fa-solid fa-arrow-left"></i> Volver al Inicio
           </button>
 
           <!-- Pestañas del Módulo Escáner (Cámara vs Generador de QR) -->
-          <div class="flex items-center bg-white p-1 rounded-2xl border border-slate-200 shadow-xs">
-            <button id="tab-sub-escaner-camara" onclick="cambiarSubvistaEscaner('camara')" class="flex-1 sm:flex-none py-2 px-3.5 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 bg-orange-600 text-white shadow-xs whitespace-nowrap">
-              <i class="fa-solid fa-camera"></i> Escáner (Barras / QR)
+          <div class="flex items-center bg-white p-1 rounded-2xl border border-slate-200 shadow-xs w-full sm:w-auto overflow-hidden">
+            <button id="tab-sub-escaner-camara" onclick="cambiarSubvistaEscaner('camara')" class="flex-1 sm:flex-none min-w-0 py-1.5 sm:py-2 px-2 sm:px-3.5 text-[11px] sm:text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 bg-orange-600 text-white shadow-xs">
+              <i class="fa-solid fa-camera shrink-0"></i> <span class="truncate">Escáner (Barras / QR)</span>
             </button>
-            <button id="tab-sub-escaner-generador" onclick="cambiarSubvistaEscaner('generador')" class="flex-1 sm:flex-none py-2 px-3.5 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900 whitespace-nowrap">
-              <i class="fa-solid fa-qrcode"></i> Generador de QR
+            <button id="tab-sub-escaner-generador" onclick="cambiarSubvistaEscaner('generador')" class="flex-1 sm:flex-none min-w-0 py-1.5 sm:py-2 px-2 sm:px-3.5 text-[11px] sm:text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900">
+              <i class="fa-solid fa-qrcode shrink-0"></i> <span class="truncate">Generador de QR</span>
             </button>
           </div>
         </div>
 
         <!-- SUB-VISTA 1: CÁMARA ESCÁNER DUAL (BARRAS Y QR) -->
-        <div id="subview-escaner-camara" class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm text-center">
-          <h3 class="text-lg font-black text-slate-900 tracking-tight flex items-center justify-center gap-2">
+        <div id="subview-escaner-camara" class="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-3.5 sm:p-6 shadow-sm text-center overflow-hidden">
+          <h3 class="text-sm sm:text-lg font-black text-slate-900 tracking-tight flex items-center justify-center gap-1.5 sm:gap-2">
             <i class="fa-solid fa-barcode text-orange-600"></i>
             <i class="fa-solid fa-qrcode text-orange-600"></i>
             <span>Lector de Códigos de Barras y QR</span>
           </h3>
-          <p class="text-xs text-slate-500 mt-1">Apunte la cámara a la etiqueta física con código de barras o código QR</p>
+          <p class="text-[11px] sm:text-xs text-slate-500 mt-0.5 sm:mt-1">Apunte la cámara a la etiqueta física con código de barras o QR</p>
 
           <!-- Ventana de Cámara con Haz Láser -->
-          <div class="mt-6 mx-auto max-w-sm rounded-2xl overflow-hidden border-2 border-orange-500 qr-scanner-box bg-black aspect-video sm:aspect-square flex items-center justify-center relative shadow-inner">
+          <div class="mt-2.5 sm:mt-6 mx-auto w-full max-w-[230px] sm:max-w-sm h-40 sm:h-auto sm:aspect-square rounded-2xl overflow-hidden border-2 border-orange-500 qr-scanner-box bg-black flex items-center justify-center relative shadow-inner">
             <div id="qr-reader" class="w-full h-full"></div>
             <div id="qr-laser" class="qr-laser-line hidden"></div>
           </div>
 
-          <div class="mt-4 flex flex-wrap justify-center gap-3">
-            <button id="btn-toggle-camara" onclick="toggleEscanerCamara()" class="py-2.5 px-6 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center gap-2">
+          <div class="mt-2.5 sm:mt-4 flex flex-wrap justify-center gap-2 sm:gap-3">
+            <button id="btn-toggle-camara" onclick="toggleEscanerCamara()" class="py-2 sm:py-2.5 px-5 sm:px-6 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center gap-2">
               <i class="fa-solid fa-camera"></i> <span id="label-camara">Iniciar Cámara</span>
             </button>
           </div>
 
           <!-- Búsqueda Manual (Siempre disponible como respaldo) -->
-          <div class="mt-6 pt-6 border-t border-slate-100 max-w-sm mx-auto">
-            <p class="text-xs font-semibold text-slate-600 mb-2">¿Prefiere ingresarlo manualmente? Escriba el número o código:</p>
-            <div class="flex gap-2">
-              <input type="text" id="input-codigo-manual" placeholder="Ej: 480929, QR001 o BN-2024-00101" class="flex-1 px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs uppercase font-medium focus:ring-2 focus:ring-orange-500" onkeydown="if(event.key==='Enter') buscarCodigoManual()">
-              <button onclick="buscarCodigoManual()" class="py-2 px-4 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl transition">
+          <div class="mt-3 pt-3 sm:mt-6 sm:pt-6 border-t border-slate-100 w-full max-w-sm mx-auto">
+            <p class="text-[11px] sm:text-xs font-semibold text-slate-600 mb-1.5 sm:mb-2">¿Prefiere ingresarlo manualmente? Escriba el número o código:</p>
+            <div class="flex items-center gap-1.5 sm:gap-2 w-full min-w-0">
+              <input type="text" id="input-codigo-manual" placeholder="Ej: 480929, QR001..." class="flex-1 min-w-0 px-2.5 sm:px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs uppercase font-medium focus:ring-2 focus:ring-orange-500" onkeydown="if(event.key==='Enter') buscarCodigoManual()">
+              <button onclick="buscarCodigoManual()" class="shrink-0 py-2 px-3 sm:px-4 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl transition whitespace-nowrap">
                 Consultar
               </button>
             </div>
@@ -771,36 +771,36 @@
                 Cantidad de etiquetas QR a generar:
               </label>
 
-              <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div class="flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 w-full min-w-0">
                 <!-- Stepper con Flechitas / Botones - y + -->
-                <div class="flex items-center gap-2 bg-white border border-slate-200 rounded-2xl p-1 shadow-xs">
-                  <button type="button" onclick="ajustarContadorQr(-5)" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-base flex items-center justify-center transition active:scale-95" title="Restar 5">
+                <div class="flex items-center justify-center gap-1 sm:gap-2 bg-white border border-slate-200 rounded-2xl p-1 shadow-xs max-w-full">
+                  <button type="button" onclick="ajustarContadorQr(-5)" class="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-sm sm:text-base flex items-center justify-center transition active:scale-95" title="Restar 5">
                     <i class="fa-solid fa-angles-left text-xs"></i>
                   </button>
-                  <button type="button" onclick="ajustarContadorQr(-1)" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-lg flex items-center justify-center transition active:scale-95" title="Restar 1">
+                  <button type="button" onclick="ajustarContadorQr(-1)" class="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-base sm:text-lg flex items-center justify-center transition active:scale-95" title="Restar 1">
                     -
                   </button>
-                  <input type="number" id="input-cantidad-qr" min="1" max="500" value="10" class="w-20 text-center font-black text-xl text-slate-900 bg-transparent border-0 focus:ring-0 py-1" oninput="actualizarRangoQrGeneracion()">
-                  <button type="button" onclick="ajustarContadorQr(1)" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-lg flex items-center justify-center transition active:scale-95" title="Sumar 1">
+                  <input type="number" id="input-cantidad-qr" min="1" max="500" value="10" class="w-14 sm:w-20 min-w-0 text-center font-black text-lg sm:text-xl text-slate-900 bg-transparent border-0 focus:ring-0 py-1" oninput="actualizarRangoQrGeneracion()">
+                  <button type="button" onclick="ajustarContadorQr(1)" class="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-base sm:text-lg flex items-center justify-center transition active:scale-95" title="Sumar 1">
                     +
                   </button>
-                  <button type="button" onclick="ajustarContadorQr(5)" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-base flex items-center justify-center transition active:scale-95" title="Sumar 5">
+                  <button type="button" onclick="ajustarContadorQr(5)" class="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-sm sm:text-base flex items-center justify-center transition active:scale-95" title="Sumar 5">
                     <i class="fa-solid fa-angles-right text-xs"></i>
                   </button>
                 </div>
 
                 <!-- Botones de Opciones Rápidas 10, 20, 30, 50 -->
-                <div class="flex flex-wrap items-center justify-center gap-2">
-                  <button type="button" onclick="fijarCantidadQr(10)" class="py-2 px-3 bg-white hover:bg-orange-600 hover:text-white border border-slate-200 text-slate-700 font-bold text-xs rounded-xl shadow-xs transition">
+                <div class="grid grid-cols-4 sm:flex items-center justify-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+                  <button type="button" onclick="fijarCantidadQr(10)" class="py-2 px-2 sm:px-3 bg-white hover:bg-orange-600 hover:text-white border border-slate-200 text-slate-700 font-bold text-[11px] sm:text-xs rounded-xl shadow-xs transition">
                     10 QR
                   </button>
-                  <button type="button" onclick="fijarCantidadQr(20)" class="py-2 px-3 bg-white hover:bg-orange-600 hover:text-white border border-slate-200 text-slate-700 font-bold text-xs rounded-xl shadow-xs transition">
+                  <button type="button" onclick="fijarCantidadQr(20)" class="py-2 px-2 sm:px-3 bg-white hover:bg-orange-600 hover:text-white border border-slate-200 text-slate-700 font-bold text-[11px] sm:text-xs rounded-xl shadow-xs transition">
                     20 QR
                   </button>
-                  <button type="button" onclick="fijarCantidadQr(30)" class="py-2 px-3 bg-white hover:bg-orange-600 hover:text-white border border-slate-200 text-slate-700 font-bold text-xs rounded-xl shadow-xs transition">
+                  <button type="button" onclick="fijarCantidadQr(30)" class="py-2 px-2 sm:px-3 bg-white hover:bg-orange-600 hover:text-white border border-slate-200 text-slate-700 font-bold text-[11px] sm:text-xs rounded-xl shadow-xs transition">
                     30 QR
                   </button>
-                  <button type="button" onclick="fijarCantidadQr(50)" class="py-2 px-3 bg-white hover:bg-orange-600 hover:text-white border border-slate-200 text-slate-700 font-bold text-xs rounded-xl shadow-xs transition">
+                  <button type="button" onclick="fijarCantidadQr(50)" class="py-2 px-2 sm:px-3 bg-white hover:bg-orange-600 hover:text-white border border-slate-200 text-slate-700 font-bold text-[11px] sm:text-xs rounded-xl shadow-xs transition">
                     50 QR
                   </button>
                 </div>
@@ -852,20 +852,24 @@
             <div class="space-y-3 bg-slate-50/80 border border-slate-200 rounded-2xl p-4 sm:p-5">
               <div>
                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Código(s) a reimprimir:
+                  Número(s) de etiqueta QR a reimprimir:
                 </label>
-                <div class="flex flex-col sm:flex-row gap-2">
-                  <div class="relative flex-1">
-                    <input type="text" id="input-reimprimir-qr" placeholder="Ej: QR001, o QR001-QR010, o QR001, QR004" class="w-full pl-9 pr-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs uppercase font-mono font-bold focus:ring-2 focus:ring-blue-500" oninput="consultarQrReimpresionDebounced()" onkeydown="if(event.key==='Enter') ejecutarReimpresionQr()">
-                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400 text-xs"></i>
+                <div class="grid grid-cols-2 sm:flex sm:items-end gap-2">
+                  <div class="min-w-0 sm:w-32">
+                    <span class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Desde</span>
+                    <input type="number" min="1" id="input-reimprimir-desde" placeholder="Ej: 1" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:ring-2 focus:ring-blue-500" oninput="consultarQrReimpresionDebounced()" onkeydown="if(event.key==='Enter') ejecutarReimpresionQr()">
                   </div>
-                  <button type="button" onclick="ejecutarReimpresionQr()" id="btn-reimprimir-input" class="py-2.5 px-4 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-2 whitespace-nowrap">
+                  <div class="min-w-0 sm:w-32">
+                    <span class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Hasta (Opcional)</span>
+                    <input type="number" min="1" id="input-reimprimir-hasta" placeholder="Ej: 3" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:ring-2 focus:ring-blue-500" oninput="consultarQrReimpresionDebounced()" onkeydown="if(event.key==='Enter') ejecutarReimpresionQr()">
+                  </div>
+                  <button type="button" onclick="ejecutarReimpresionQr()" id="btn-reimprimir-input" class="col-span-2 sm:flex-1 py-2.5 px-4 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-2 whitespace-nowrap">
                     <i class="fa-solid fa-print"></i>
                     <span>Reimprimir PDF (2.5x2.5 cm)</span>
                   </button>
                 </div>
                 <p class="text-[11px] text-slate-500 mt-1.5">
-                  Escriba un código individual (<span class="font-mono font-bold text-slate-700">QR001</span>), un rango (<span class="font-mono font-bold text-slate-700">QR001 al QR010</span>) o varios (<span class="font-mono font-bold text-slate-700">QR001, QR004, QR009</span>).
+                  Escriba solo el número (ej: <span class="font-mono font-bold text-slate-700">1</span> → <span class="font-mono font-bold text-slate-700">QR001</span>). Si deja <strong>Hasta</strong> vacío, se reimprimirá únicamente el código indicado en <strong>Desde</strong>.
                 </p>
               </div>
 
@@ -1512,37 +1516,40 @@
   </div>
 
   <!-- MODAL: FICHA DETALLADA Y EDICIÓN CONSCIENTE DEL BIEN -->
-  <div id="modal-detalle-bien" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-    <div class="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-100 max-h-[90vh] flex flex-col">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-        <div class="flex items-center gap-2">
-          <span id="detalle-badge-estado" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-700">
+  <div id="modal-detalle-bien" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto overflow-x-hidden">
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-3.5 sm:p-6 shadow-2xl border border-slate-100 max-h-[92vh] flex flex-col overflow-x-hidden">
+      <!-- Cabecera ordenada en 2 filas limpias: Título + Cerrar (X) arriba; Estado + Acciones abajo -->
+      <div class="pb-3 border-b border-slate-100 space-y-2.5 shrink-0">
+        <div class="flex items-center justify-between gap-2 min-w-0">
+          <h3 id="detalle-titulo" class="text-sm sm:text-base font-black text-slate-900 truncate">Ficha del Bien Mueble</h3>
+          <button type="button" onclick="cerrarModalDetalle()" class="p-1.5 sm:p-2 text-slate-500 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition shrink-0" aria-label="Cerrar ficha">
+            <i class="fa-solid fa-xmark text-base sm:text-lg"></i>
+          </button>
+        </div>
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span id="detalle-badge-estado" class="px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold bg-emerald-100 text-emerald-700">
             OPERATIVO
           </span>
-          <h3 id="detalle-titulo" class="text-base font-bold text-slate-900">Ficha del Bien Mueble</h3>
-        </div>
-        <div class="flex items-center gap-2">
-          <!-- Botón Asociar con otro bien -->
-          <button type="button" onclick="abrirModalAsociarBien('edit')" class="py-1 px-2.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-xl text-xs font-bold transition flex items-center gap-1" title="Asociar periférico o vincular">
-            <i class="fa-solid fa-link"></i> Asociar
-          </button>
-          <!-- Botón Lápiz para habilitar Edición Consciente -->
-          <button id="btn-habilitar-edicion" onclick="activarModoEdicionConsciente()" class="p-2 text-slate-400 hover:text-orange-600 rounded-xl hover:bg-orange-50 transition" title="Editar campos del bien">
-            <i class="fa-solid fa-pencil"></i>
-          </button>
-          <button onclick="cerrarModalDetalle()" class="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition">
-            <i class="fa-solid fa-xmark text-lg"></i>
-          </button>
+          <div class="flex items-center gap-1.5 sm:gap-2">
+            <!-- Botón Asociar con otro bien -->
+            <button type="button" onclick="abrirModalAsociarBien('edit')" class="py-1.5 px-2.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-xl text-xs font-bold transition flex items-center gap-1 whitespace-nowrap" title="Asociar periférico o vincular">
+              <i class="fa-solid fa-link"></i> Asociar
+            </button>
+            <!-- Botón Lápiz para habilitar Edición Consciente -->
+            <button type="button" id="btn-habilitar-edicion" onclick="activarModoEdicionConsciente()" class="py-1.5 px-2.5 text-slate-600 hover:text-orange-600 bg-slate-50 hover:bg-orange-50 border border-slate-200 rounded-xl transition text-xs font-bold flex items-center gap-1" title="Editar campos del bien">
+              <i class="fa-solid fa-pencil"></i> <span class="sm:hidden">Editar</span>
+            </button>
+          </div>
         </div>
       </div>
 
       <!-- Cintillo visual de Modo Edición Activo -->
-      <div id="cintillo-modo-edicion" class="hidden mt-3 bg-orange-50 border border-orange-200 text-orange-800 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-2 shadow-xs">
-        <i class="fa-solid fa-pencil text-orange-600 text-sm"></i>
+      <div id="cintillo-modo-edicion" class="hidden mt-3 bg-orange-50 border border-orange-200 text-orange-800 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-2 shadow-xs shrink-0">
+        <i class="fa-solid fa-pencil text-orange-600 text-sm shrink-0"></i>
         <span>Modo edición activo — Puedes modificar los campos y confirmar con Guardar</span>
       </div>
 
-      <div class="flex-1 overflow-y-auto py-4 space-y-4 pr-1">
+      <div class="flex-1 overflow-y-auto overflow-x-hidden py-3 sm:py-4 space-y-3 sm:space-y-4 pr-0.5 min-w-0">
         
         <!-- Banderas de Inconsistencia detectadas en Excel -->
         <div id="detalle-inconsistencias-box" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs text-amber-800 space-y-1">
@@ -1624,12 +1631,20 @@
             </div>
           </div>
 
-          <!-- Responsable con sugerencias de responsables existentes -->
-          <div>
+          <!-- Responsable con selector de catálogo registrado y opción de agregar nuevo -->
+          <div class="space-y-2">
             <label class="block text-xs font-semibold text-slate-600 mb-1">Responsable de Uso</label>
-            <input type="text" id="edit-responsable" disabled list="lista-responsables-sugeridos"
-              placeholder="Nombre del funcionario asignado"
-              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium">
+            <select id="edit-responsable" disabled onchange="manejarCambioResponsableEdit(this)"
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800">
+              <option value="">-- Sin responsable asignado --</option>
+            </select>
+            <div id="edit-responsable-nuevo-box" class="hidden flex items-center gap-2">
+              <input type="text" id="edit-responsable-nuevo-input" placeholder="Escriba el nombre del nuevo responsable..."
+                class="flex-1 min-w-0 px-3 py-2 bg-orange-50/40 border border-orange-300 rounded-xl text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-orange-500">
+              <button type="button" onclick="cancelarNuevoResponsableEdit()" class="py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-xl transition shrink-0">
+                Cancelar
+              </button>
+            </div>
           </div>
 
           <div>
@@ -2692,8 +2707,28 @@
     </div>
   </div>
 
+  <!-- MODAL PERSONALIZADO DE SELECCIÓN CLARA (REEMPLAZA DESPLEGABLES NATIVOS OSCUROS EN MÓVIL) -->
+  <div id="modal-select-personalizado" class="fixed inset-0 z-[95] hidden modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full p-4 sm:p-5 shadow-2xl border border-slate-200 max-h-[80vh] flex flex-col">
+      <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 shrink-0">
+        <h3 id="modal-select-titulo" class="text-sm font-black text-slate-900 truncate">Seleccionar opción</h3>
+        <button type="button" onclick="cerrarModalSelectPersonalizado()" class="p-1.5 text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-xl transition shrink-0">
+          <i class="fa-solid fa-xmark text-base"></i>
+        </button>
+      </div>
+      <div id="modal-select-buscador-box" class="hidden pt-3 pb-1 shrink-0">
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+          <input type="text" id="modal-select-buscador" oninput="filtrarOpcionesSelectPersonalizado()" placeholder="Buscar opción..."
+            class="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500">
+        </div>
+      </div>
+      <div id="modal-select-opciones" class="flex-1 overflow-y-auto py-2 space-y-1.5 min-h-0"></div>
+    </div>
+  </div>
+
   <!-- Script Modular del Frontend con Cache-Busting -->
-  <script src="/app.js?v=3.2"></script>
+  <script src="/app.js?v=3.3"></script>
 </body>
 </html>
 

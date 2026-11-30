@@ -31,7 +31,7 @@ function makeChunk(type, data) {
   return buf;
 }
 
-function generatePng(width, height) {
+function generatePng(width, height, withLightMargin = true) {
   // Encabezado PNG
   const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
@@ -54,7 +54,9 @@ function generatePng(width, height) {
 
   const cx = width / 2;
   const cy = height / 2;
-  const radius = width * 0.44;
+  // Con margen claro para PWA (ocupa ~62% del lienzo, dejando ~19% de aire limpio por lado)
+  const squircleScale = withLightMargin ? 0.31 : 0.44;
+  const emblemScale = withLightMargin ? 0.35 : 0.50;
 
   for (let y = 0; y < height; y++) {
     const rowOffset = y * rowSize;
@@ -64,8 +66,8 @@ function generatePng(width, height) {
       const pxOffset = rowOffset + 1 + x * 4;
       
       // Distancia a centro para esquina redondeada (squircle)
-      const nx = Math.abs((x - cx) / (width * 0.44));
-      const ny = Math.abs((y - cy) / (height * 0.44));
+      const nx = Math.abs((x - cx) / (width * squircleScale));
+      const ny = Math.abs((y - cy) / (height * squircleScale));
       const dist = Math.pow(nx, 4) + Math.pow(ny, 4);
 
       if (dist <= 1.0) {
@@ -78,14 +80,14 @@ function generatePng(width, height) {
 
         // Dibujar borde sutil interior
         if (dist > 0.90) {
-          r = Math.round(r * 0.85);
-          g = Math.round(g * 0.85);
-          b = Math.round(b * 0.85);
+          r = Math.round(r * 0.88);
+          g = Math.round(g * 0.88);
+          b = Math.round(b * 0.88);
         }
 
         // Silueta estilizada de Bienes / Edificio / Escudo en blanco
-        const relX = (x - cx) / (width * 0.5);
-        const relY = (y - cy) / (height * 0.5);
+        const relX = (x - cx) / (width * emblemScale);
+        const relY = (y - cy) / (height * emblemScale);
 
         // Edificio central (columnas y frontón)
         const inPediment = (relY >= -0.55 && relY <= -0.25 && Math.abs(relX) <= (0.55 - (relY + 0.55) * 0.9));
@@ -101,15 +103,17 @@ function generatePng(width, height) {
           b = 255;
         }
 
-        // Insignia lila/morada en la esquina inferior derecha (#7C3AED / #9333EA)
-        const badgeDist = Math.hypot(x - (width * 0.76), y - (height * 0.74));
-        if (badgeDist <= width * 0.16) {
-          if (badgeDist <= width * 0.13) {
+        // Insignia lila/morada en la esquina inferior derecha (#7C3AED)
+        const badgeCx = withLightMargin ? width * 0.68 : width * 0.76;
+        const badgeCy = withLightMargin ? height * 0.67 : height * 0.74;
+        const badgeR = withLightMargin ? width * 0.115 : width * 0.16;
+        const badgeDist = Math.hypot(x - badgeCx, y - badgeCy);
+        if (badgeDist <= badgeR) {
+          if (badgeDist <= badgeR * 0.81) {
             r = 124; g = 58; b = 237; // Lila institucional
-            // Pequeño check o cruz blanca dentro del badge
-            const bRelX = Math.abs(x - (width * 0.76));
-            const bRelY = Math.abs(y - (height * 0.74));
-            if ((bRelX <= width * 0.035 && bRelY <= width * 0.035)) {
+            const bRelX = Math.abs(x - badgeCx);
+            const bRelY = Math.abs(y - badgeCy);
+            if (bRelX <= badgeR * 0.22 && bRelY <= badgeR * 0.22) {
               r = 255; g = 255; b = 255;
             }
           } else {
@@ -121,8 +125,14 @@ function generatePng(width, height) {
         rawData[pxOffset + 1] = g;
         rawData[pxOffset + 2] = b;
         rawData[pxOffset + 3] = a;
+      } else if (withLightMargin) {
+        // Fondo claro limpio (#FFFFFF) para que el ícono en móvil tenga margen/aire equilibrado
+        rawData[pxOffset] = 255;
+        rawData[pxOffset + 1] = 255;
+        rawData[pxOffset + 2] = 255;
+        rawData[pxOffset + 3] = 255;
       } else {
-        // Transparente fuera del icono
+        // Transparente fuera del logo in-app
         rawData[pxOffset] = 0;
         rawData[pxOffset + 1] = 0;
         rawData[pxOffset + 2] = 0;
@@ -139,11 +149,12 @@ function generatePng(width, height) {
 }
 
 const dir = path.join(__dirname, '..', 'public', 'img');
-const png192 = generatePng(192, 192);
-const png512 = generatePng(512, 512);
+const png192 = generatePng(192, 192, true);
+const png512 = generatePng(512, 512, true);
+const logo512 = generatePng(512, 512, false);
 
 fs.writeFileSync(path.join(dir, 'icon-192.png'), png192);
 fs.writeFileSync(path.join(dir, 'icon-512.png'), png512);
-fs.writeFileSync(path.join(dir, 'logo.png'), png512);
+fs.writeFileSync(path.join(dir, 'logo.png'), logo512);
 
-console.log('Iconos PNG válidos generados con éxito: 192x192 y 512x512.');
+console.log('Iconos PNG válidos generados con margen limpio: 192x192, 512x512 y logo.png.');

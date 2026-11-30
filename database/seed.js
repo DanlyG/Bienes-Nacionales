@@ -57,6 +57,19 @@ async function runSeed() {
     console.warn('[SEED] Aviso en tabla codigos_qr:', errQr.message);
   }
 
+  // Asegurar existencia de tabla responsables
+  try {
+    await db.run(`
+      CREATE TABLE IF NOT EXISTS responsables (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nombre TEXT UNIQUE NOT NULL,
+        creado_en DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+  } catch (errResp) {
+    console.warn('[SEED] Aviso en tabla responsables:', errResp.message);
+  }
+
   console.log('✓ Tablas e índices verificados / creados correctamente.');
 
   // 2. Siembra del Catálogo Oficial de Clasificación Completo (por capas/niveles)

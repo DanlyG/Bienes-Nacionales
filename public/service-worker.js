@@ -11,7 +11,7 @@
  * - Limpia agresivamente cachés obsoletas y fuerza activación inmediata (skipWaiting).
  */
 
-const CACHE_NAME = 'bienes-nacionales-shell-v3.0';
+const CACHE_NAME = 'bienes-nacionales-shell-v3.1';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

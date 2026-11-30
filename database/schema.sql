@@ -41,6 +41,13 @@ CREATE TABLE IF NOT EXISTS areas (
   creado_en DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+-- 3.1 TABLA: responsables (Catálogo de custodios/responsables de uso)
+CREATE TABLE IF NOT EXISTS responsables (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  nombre TEXT UNIQUE NOT NULL,
+  creado_en DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
 -- 4. TABLA: bienes
 -- Inventario central de bienes muebles nacionales.
 -- REGLA CLAVE: 'bien_publico' NO es UNIQUE porque periféricos como mouse y teclado

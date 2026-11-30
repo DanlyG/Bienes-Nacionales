@@ -100,18 +100,47 @@ async function listarBienes(req, res) {
 }
 
 /**
- * Obtener lista de responsables únicos para el filtro del inventario
+ * Obtener lista de responsables únicos para el filtro y selector de inventario
  */
 async function listarResponsables(req, res) {
   try {
     const rows = await db.query(`
-      SELECT DISTINCT responsable_uso
-      FROM bienes
-      WHERE estado != 'DESINCORPORADO' AND responsable_uso IS NOT NULL AND TRIM(responsable_uso) != ''
-      ORDER BY responsable_uso ASC
+      SELECT DISTINCT nombre AS responsable_uso FROM (
+        SELECT nombre FROM responsables WHERE nombre IS NOT NULL AND TRIM(nombre) != ''
+        UNION
+        SELECT responsable_uso AS nombre FROM bienes
+        WHERE estado != 'DESINCORPORADO' AND responsable_uso IS NOT NULL AND TRIM(responsable_uso) != ''
+      )
+      ORDER BY nombre ASC
     `);
     const responsables = rows.map(r => r.responsable_uso);
     return res.json(responsables);
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
+  }
+}
+
+/**
+ * Registrar un nuevo responsable en el catálogo
+ */
+async function crearResponsable(req, res) {
+  try {
+    const { nombre } = req.body;
+    if (!nombre || !nombre.trim()) {
+      return res.status(400).json({ error: 'Debe ingresar el nombre del responsable.' });
+    }
+    const cleanNombre = nombre.trim();
+    const existe = await db.get(
+      'SELECT id, nombre FROM responsables WHERE UPPER(TRIM(nombre)) = UPPER(?)',
+      [cleanNombre]
+    );
+    if (!existe) {
+      await db.run('INSERT INTO responsables (nombre) VALUES (?)', [cleanNombre]);
+    }
+    return res.status(201).json({
+      mensaje: `Responsable '${cleanNombre}' registrado en el catálogo.`,
+      nombre: existe ? existe.nombre : cleanNombre
+    });
   } catch (error) {
     return res.status(500).json({ error: error.message });
   }
@@ -525,6 +554,15 @@ async function crearBien(req, res) {
       await db.run('INSERT INTO areas (nombre) VALUES (?)', [areaFinal]);
     }
 
+    // Registrar el responsable en el catálogo si se proporcionó
+    if (responsable_uso && responsable_uso.trim() !== '') {
+      const respLimpio = responsable_uso.trim();
+      const existeResp = await db.get('SELECT id FROM responsables WHERE UPPER(TRIM(nombre)) = UPPER(?)', [respLimpio]);
+      if (!existeResp) {
+        await db.run('INSERT INTO responsables (nombre) VALUES (?)', [respLimpio]);
+      }
+    }
+
     const result = await db.run(
       `INSERT INTO bienes (
         bien_publico, descripcion, clasificacion_sudebip, categoria_general, subcategoria,
@@ -616,6 +654,15 @@ async function actualizarBien(req, res) {
       const existeArea = await db.get('SELECT id FROM areas WHERE nombre = ?', [areaFinal]);
       if (!existeArea) {
         await db.run('INSERT INTO areas (nombre) VALUES (?)', [areaFinal]);
+      }
+    }
+
+    // Registrar el responsable en la tabla 'responsables' si es nuevo
+    if (datosNuevos.responsable_uso && datosNuevos.responsable_uso.trim() !== '') {
+      const respLimpio = datosNuevos.responsable_uso.trim();
+      const existeResp = await db.get('SELECT id FROM responsables WHERE UPPER(TRIM(nombre)) = UPPER(?)', [respLimpio]);
+      if (!existeResp) {
+        await db.run('INSERT INTO responsables (nombre) VALUES (?)', [respLimpio]);
       }
     }
 
@@ -1011,6 +1058,7 @@ async function unificarResponsable(req, res) {
 module.exports = {
   listarBienes,
   listarResponsables,
+  crearResponsable,
   listarAreas,
   crearArea,
   actualizarArea,
