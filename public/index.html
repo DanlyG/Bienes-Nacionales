@@ -235,7 +235,7 @@
       </form>
 
       <div class="mt-6 pt-4 border-t border-slate-100 text-center text-[11px] text-slate-400">
-        Sesión protegida por JWT de 8 horas continuas
+        Uso interno. Bienes Nacionales UTEC-Cojedes
       </div>
     </div>
   </div>
@@ -687,11 +687,11 @@
       <!-- ==============================================================================
            VISTA 3: ESCÁNER DUAL (BARRAS Y QR) Y GENERADOR DE CÓDIGOS QR GENÉRICOS
            ============================================================================== -->
-      <div id="view-qr" class="hidden space-y-2.5 sm:space-y-6 max-w-2xl mx-auto overflow-x-hidden">
+      <div id="view-qr" class="hidden space-y-1.5 sm:space-y-6 max-w-2xl mx-auto overflow-x-hidden">
         
         <!-- Barra Superior: Retroceso y Selector de Pestañas -->
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 w-full">
-          <button onclick="navegarA('dashboard')" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-orange-600 bg-white border border-slate-200 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl shadow-xs transition w-fit">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3 w-full">
+          <button onclick="navegarA('dashboard')" class="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-slate-600 hover:text-orange-600 bg-white border border-slate-200 px-2.5 py-1 sm:px-3.5 sm:py-2 rounded-xl shadow-xs transition w-fit">
             <i class="fa-solid fa-arrow-left"></i> Volver al Inicio
           </button>
 
@@ -707,32 +707,32 @@
         </div>
 
         <!-- SUB-VISTA 1: CÁMARA ESCÁNER DUAL (BARRAS Y QR) -->
-        <div id="subview-escaner-camara" class="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-3.5 sm:p-6 shadow-sm text-center overflow-hidden">
-          <h3 class="text-sm sm:text-lg font-black text-slate-900 tracking-tight flex items-center justify-center gap-1.5 sm:gap-2">
+        <div id="subview-escaner-camara" class="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-2.5 sm:p-6 shadow-sm text-center overflow-hidden">
+          <h3 class="text-xs sm:text-lg font-black text-slate-900 tracking-tight flex items-center justify-center gap-1.5 sm:gap-2">
             <i class="fa-solid fa-barcode text-orange-600"></i>
             <i class="fa-solid fa-qrcode text-orange-600"></i>
             <span>Lector de Códigos de Barras y QR</span>
           </h3>
-          <p class="text-[11px] sm:text-xs text-slate-500 mt-0.5 sm:mt-1">Apunte la cámara a la etiqueta física con código de barras o QR</p>
+          <p class="text-[10px] sm:text-xs text-slate-500 mt-0.5 sm:mt-1">Apunte la cámara a la etiqueta física con código de barras o QR</p>
 
           <!-- Ventana de Cámara con Haz Láser -->
-          <div class="mt-2.5 sm:mt-6 mx-auto w-full max-w-[230px] sm:max-w-sm h-40 sm:h-auto sm:aspect-square rounded-2xl overflow-hidden border-2 border-orange-500 qr-scanner-box bg-black flex items-center justify-center relative shadow-inner">
+          <div class="mt-2 sm:mt-6 mx-auto w-full max-w-[200px] sm:max-w-sm h-32 sm:h-auto sm:aspect-square rounded-2xl overflow-hidden border-2 border-orange-500 qr-scanner-box bg-black flex items-center justify-center relative shadow-inner">
             <div id="qr-reader" class="w-full h-full"></div>
             <div id="qr-laser" class="qr-laser-line hidden"></div>
           </div>
 
-          <div class="mt-2.5 sm:mt-4 flex flex-wrap justify-center gap-2 sm:gap-3">
-            <button id="btn-toggle-camara" onclick="toggleEscanerCamara()" class="py-2 sm:py-2.5 px-5 sm:px-6 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center gap-2">
+          <div class="mt-2 sm:mt-4 flex flex-wrap justify-center gap-2 sm:gap-3">
+            <button id="btn-toggle-camara" onclick="toggleEscanerCamara()" class="py-1.5 sm:py-2.5 px-4 sm:px-6 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center gap-2">
               <i class="fa-solid fa-camera"></i> <span id="label-camara">Iniciar Cámara</span>
             </button>
           </div>
 
           <!-- Búsqueda Manual (Siempre disponible como respaldo) -->
-          <div class="mt-3 pt-3 sm:mt-6 sm:pt-6 border-t border-slate-100 w-full max-w-sm mx-auto">
-            <p class="text-[11px] sm:text-xs font-semibold text-slate-600 mb-1.5 sm:mb-2">¿Prefiere ingresarlo manualmente? Escriba el número o código:</p>
+          <div class="mt-2 pt-2 sm:mt-6 sm:pt-6 border-t border-slate-100 w-full max-w-sm mx-auto">
+            <p class="text-[10px] sm:text-xs font-semibold text-slate-600 mb-1 sm:mb-2">¿Prefiere ingresarlo manualmente? Escriba el número o código:</p>
             <div class="flex items-center gap-1.5 sm:gap-2 w-full min-w-0">
-              <input type="text" id="input-codigo-manual" placeholder="Ej: 480929, QR001..." class="flex-1 min-w-0 px-2.5 sm:px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs uppercase font-medium focus:ring-2 focus:ring-orange-500" onkeydown="if(event.key==='Enter') buscarCodigoManual()">
-              <button onclick="buscarCodigoManual()" class="shrink-0 py-2 px-3 sm:px-4 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl transition whitespace-nowrap">
+              <input type="text" id="input-codigo-manual" placeholder="Ej: 480929, QR001..." class="flex-1 min-w-0 px-2.5 sm:px-3.5 py-1.5 sm:py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs uppercase font-medium focus:ring-2 focus:ring-orange-500" onkeydown="if(event.key==='Enter') buscarCodigoManual()">
+              <button onclick="buscarCodigoManual()" class="shrink-0 py-1.5 sm:py-2 px-3 sm:px-4 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl transition whitespace-nowrap">
                 Consultar
               </button>
             </div>
@@ -883,36 +883,38 @@
           </div>
 
           <!-- Listado Histórico de Códigos QR Registrados -->
-          <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm">
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 mb-3">
+          <div class="bg-white rounded-3xl border border-slate-200 p-4 sm:p-6 shadow-sm overflow-hidden">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 pb-3 border-b border-slate-100 mb-3">
               <div class="flex items-center gap-2">
                 <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
                   <i class="fa-solid fa-list-check text-orange-600"></i> Catálogo de Códigos QR
                 </h4>
               </div>
 
-              <div class="flex flex-wrap items-center gap-2">
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto min-w-0">
                 <!-- Buscador rápido en tabla -->
-                <div class="relative">
-                  <input type="text" id="filtro-buscar-qr-tabla" placeholder="Buscar QR o Nº de bien..." class="w-36 sm:w-48 pl-7 pr-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:ring-2 focus:ring-orange-500" oninput="filtrarTablaQrEnVivo()">
+                <div class="relative flex-1 sm:flex-none min-w-0">
+                  <input type="text" id="filtro-buscar-qr-tabla" placeholder="Buscar QR o Nº de bien..." class="w-full sm:w-48 pl-7 pr-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:ring-2 focus:ring-orange-500" oninput="filtrarTablaQrEnVivo()">
                   <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-2 text-slate-400 text-[10px]"></i>
                 </div>
 
-                <!-- Filtro por Estado -->
-                <select id="select-filtro-qr-estado" onchange="cargarListadoQr()" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 font-semibold text-slate-700">
-                  <option value="TODOS">Todos</option>
-                  <option value="DISPONIBLE">Disponibles</option>
-                  <option value="ASIGNADO">Asignados</option>
-                </select>
+                <!-- Filtro por Estado + Refrescar -->
+                <div class="flex items-center gap-2 w-full sm:w-auto min-w-0">
+                  <select id="select-filtro-qr-estado" onchange="cargarListadoQr()" class="flex-1 sm:flex-none min-w-0 text-xs bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 font-semibold text-slate-700">
+                    <option value="TODOS">Todos</option>
+                    <option value="DISPONIBLE">Disponibles</option>
+                    <option value="ASIGNADO">Asignados</option>
+                  </select>
 
-                <button onclick="cargarEstadoQr(); cargarListadoQr();" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition" title="Refrescar lista">
-                  <i class="fa-solid fa-arrows-rotate text-xs"></i>
-                </button>
+                  <button onclick="cargarEstadoQr(); cargarListadoQr();" class="shrink-0 p-2 bg-slate-50 border border-slate-200 text-slate-500 hover:text-slate-700 rounded-xl hover:bg-slate-100 transition" title="Refrescar lista">
+                    <i class="fa-solid fa-arrows-rotate text-xs"></i>
+                  </button>
+                </div>
               </div>
             </div>
 
             <!-- Barra de acciones cuando hay filas seleccionadas -->
-            <div id="barra-seleccion-qr" class="hidden bg-blue-50 border border-blue-200 rounded-2xl p-2.5 mb-3 flex items-center justify-between text-xs">
+            <div id="barra-seleccion-qr" class="hidden bg-blue-50 border border-blue-200 rounded-2xl p-2.5 mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span class="font-bold text-blue-800 flex items-center gap-2">
                 <i class="fa-solid fa-circle-check text-blue-600"></i>
                 <span id="count-qr-seleccionados">0</span> código(s) seleccionado(s)
@@ -927,7 +929,8 @@
               </div>
             </div>
 
-            <div class="max-h-72 overflow-y-auto no-scrollbar">
+            <!-- Vista Tabla (Desktop / Tablet grande) -->
+            <div class="hidden md:block max-h-72 overflow-y-auto no-scrollbar">
               <table class="w-full text-left text-xs">
                 <thead class="bg-slate-50 text-[10px] font-bold text-slate-500 uppercase sticky top-0">
                   <tr>
@@ -944,6 +947,11 @@
                   <tr><td colspan="5" class="py-4 text-center text-slate-400">Cargando códigos QR...</td></tr>
                 </tbody>
               </table>
+            </div>
+
+            <!-- Vista Tarjetas (Móvil sin scroll horizontal) -->
+            <div id="lista-qr-cards-movil" class="md:hidden space-y-2.5 max-h-80 overflow-y-auto no-scrollbar">
+              <p class="py-4 text-center text-xs text-slate-400">Cargando códigos QR...</p>
             </div>
           </div>
         </div>
@@ -1038,10 +1046,10 @@
         <div class="space-y-1">
           <div class="bg-white rounded-2xl border border-slate-200 p-1.5 sm:p-2 shadow-xs flex items-center sm:flex-wrap gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
             <button onclick="seleccionarSubtabAdmin('trabajadores')" id="subtab-trabajadores" class="py-2 px-3 sm:px-4 rounded-xl text-[11px] sm:text-xs font-bold transition bg-orange-600 text-white whitespace-nowrap shrink-0 flex items-center gap-1.5">
-              <i class="fa-solid fa-users"></i> <span>Usuarios y Administradores</span>
+              <i class="fa-solid fa-users"></i> <span>Usuarios</span>
             </button>
             <button onclick="seleccionarSubtabAdmin('historial')" id="subtab-historial" class="py-2 px-3 sm:px-4 rounded-xl text-[11px] sm:text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200 whitespace-nowrap shrink-0 flex items-center gap-1.5">
-              <i class="fa-solid fa-clock-rotate-left"></i> <span>Historial de Movimientos</span>
+              <i class="fa-solid fa-clock-rotate-left"></i> <span>Historial</span>
             </button>
             <!-- Exclusivo ROOT (Invisibilidad absoluta para Administrador) -->
             <button onclick="seleccionarSubtabAdmin('auditoria-root')" id="subtab-auditoria-root" class="py-2 px-3 sm:px-4 rounded-xl text-[11px] sm:text-xs font-bold transition bg-purple-100 text-purple-700 hover:bg-purple-200 root-only hidden whitespace-nowrap shrink-0 flex items-center gap-1.5">
@@ -2737,7 +2745,7 @@
   </div>
 
   <!-- Script Modular del Frontend con Cache-Busting -->
-  <script src="/app.js?v=3.4"></script>
+  <script src="/app.js?v=3.5"></script>
 </body>
 </html>
 

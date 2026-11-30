@@ -1161,21 +1161,41 @@ async function renderizarTablaResponsables() {
 
   try {
     const res = await apiFetch('/api/bienes/responsables');
-    if (!res.ok) return;
-    const responsables = await res.json();
-    state.responsablesRegistrados = responsables;
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.mensaje || errData.error || `Error del servidor (${res.status})`);
+    }
+    const responsablesApi = await res.json();
+    const listaApi = Array.isArray(responsablesApi) ? responsablesApi : [];
 
-    let bienes = state.bienesCache || [];
+    let bienes = Array.isArray(state.bienesCache) ? state.bienesCache : [];
     if (bienes.length === 0) {
-      const resB = await apiFetch('/api/bienes');
-      if (resB.ok) bienes = await resB.json();
+      try {
+        const resB = await apiFetch('/api/bienes');
+        if (resB.ok) {
+          const bienesData = await resB.json();
+          if (Array.isArray(bienesData)) {
+            bienes = bienesData;
+            state.bienesCache = bienesData;
+          }
+        }
+      } catch (errBienes) {
+        console.warn('Aviso al obtener bienes para conteo de custodios:', errBienes.message);
+      }
     }
 
     const conteo = {};
+    const setResponsables = new Set(listaApi.map(r => String(r || '').trim()).filter(Boolean));
     bienes.forEach(b => {
       const r = (b.responsable_uso || '').trim();
-      if (r) conteo[r] = (conteo[r] || 0) + 1;
+      if (r) {
+        conteo[r] = (conteo[r] || 0) + 1;
+        setResponsables.add(r);
+      }
     });
+
+    const responsables = Array.from(setResponsables).sort((a, b) => a.localeCompare(b));
+    state.responsablesRegistrados = responsables;
 
     tbody.innerHTML = '';
     if (responsables.length === 0) {
@@ -1187,9 +1207,11 @@ async function renderizarTablaResponsables() {
       const tr = document.createElement('tr');
       tr.className = 'hover:bg-orange-50/30 transition';
       const cant = conteo[r] || 0;
+      const rSafe = r.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const rAttr = r.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
       tr.innerHTML = `
         <td class="py-3 px-4 font-bold text-slate-900">
-          <i class="fa-solid fa-user-tie text-orange-600 mr-2"></i> ${r}
+          <i class="fa-solid fa-user-tie text-orange-600 mr-2"></i> ${rSafe}
         </td>
         <td class="py-3 px-4 text-center">
           <span class="px-2.5 py-1 rounded-full text-xs font-bold ${cant > 0 ? 'bg-orange-100 text-orange-700' : 'bg-slate-100 text-slate-500'}">
@@ -1197,7 +1219,7 @@ async function renderizarTablaResponsables() {
           </span>
         </td>
         <td class="py-3 px-4 text-right">
-          <button onclick="abrirModalEditarResponsable('${r.replace(/'/g, "\\'")}')" class="p-1.5 text-slate-400 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition" title="Editar / Unificar">
+          <button onclick="abrirModalEditarResponsable('${rAttr}')" class="p-1.5 text-slate-400 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition" title="Editar / Unificar">
             <i class="fa-solid fa-pencil"></i> <span class="text-xs font-bold ml-1">Editar</span>
           </button>
         </td>
@@ -1206,6 +1228,17 @@ async function renderizarTablaResponsables() {
     });
   } catch (e) {
     console.error('Error al renderizar responsables:', e);
+    const msg = (e && e.message) ? e.message : 'No se pudo cargar el directorio de custodios.';
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="3" class="py-6 px-4 text-center text-red-600 text-xs space-y-2">
+          <p class="font-bold"><i class="fa-solid fa-circle-exclamation mr-1"></i> ${msg}</p>
+          <button type="button" onclick="renderizarTablaResponsables()" class="py-1.5 px-3 bg-orange-50 hover:bg-orange-100 text-orange-700 font-bold rounded-xl border border-orange-200 transition">
+            <i class="fa-solid fa-arrows-rotate mr-1"></i> Reintentar
+          </button>
+        </td>
+      </tr>
+    `;
   }
 }
 
@@ -3147,18 +3180,23 @@ function abrirVentanaImpresionQr(queryParams) {
  */
 async function cargarListadoQr() {
   const tbody = document.getElementById('tabla-qr-items-body');
+  const cardsMovil = document.getElementById('lista-qr-cards-movil');
   const select = document.getElementById('select-filtro-qr-estado');
   const inputBuscar = document.getElementById('filtro-buscar-qr-tabla');
-  if (!tbody) return;
+  if (!tbody && !cardsMovil) return;
 
   const estado = select ? select.value : 'TODOS';
   const buscar = inputBuscar ? inputBuscar.value.trim() : '';
 
-  tbody.innerHTML = '<tr><td colspan="5" class="py-4 text-center text-slate-400">Cargando códigos QR...</td></tr>';
+  if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="py-4 text-center text-slate-400">Cargando códigos QR...</td></tr>';
+  if (cardsMovil) cardsMovil.innerHTML = '<p class="py-4 text-center text-xs text-slate-400">Cargando códigos QR...</p>';
 
   try {
     const res = await apiFetch(`/api/qr/listar?estado=${encodeURIComponent(estado)}&buscar=${encodeURIComponent(buscar)}&limite=200`);
-    if (!res.ok) return;
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error || errData.mensaje || 'Error al cargar códigos QR.');
+    }
     const data = await res.json();
     const items = data.items || [];
     state.qrItemsCache = items;
@@ -3166,32 +3204,37 @@ async function cargarListadoQr() {
     renderizarFilasTablaQr(items);
   } catch (error) {
     console.error('[QR] Error al listar códigos:', error);
-    tbody.innerHTML = '<tr><td colspan="5" class="py-4 text-center text-red-500">Error al cargar códigos QR.</td></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="py-4 text-center text-red-500">Error al cargar códigos QR.</td></tr>';
+    if (cardsMovil) cardsMovil.innerHTML = '<p class="py-4 text-center text-xs text-red-500">Error al cargar códigos QR.</p>';
   }
 }
 
 /**
- * Renderiza las filas en la tabla del catálogo de QRs
+ * Renderiza las filas en la tabla del catálogo de QRs (desktop) y tarjetas (móvil)
  */
 function renderizarFilasTablaQr(items) {
   const tbody = document.getElementById('tabla-qr-items-body');
+  const cardsMovil = document.getElementById('lista-qr-cards-movil');
   const checkMaster = document.getElementById('check-qr-todos');
-  if (!tbody) return;
+  if (!tbody && !cardsMovil) return;
 
   if (!items || items.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-slate-400 italic">No se encontraron códigos QR con el criterio seleccionado.</td></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-slate-400 italic">No se encontraron códigos QR con el criterio seleccionado.</td></tr>';
+    if (cardsMovil) cardsMovil.innerHTML = '<p class="py-6 text-center text-xs text-slate-400 italic">No se encontraron códigos QR con el criterio seleccionado.</p>';
     actualizarBarraSeleccionQr();
     return;
   }
 
-  tbody.innerHTML = '';
+  if (tbody) tbody.innerHTML = '';
+  if (cardsMovil) cardsMovil.innerHTML = '';
+
   items.forEach(item => {
     const esAsig = item.estado === 'ASIGNADO';
     const isChecked = state.qrSeleccionadosParaReimprimir.has(item.codigo);
 
     const badgeEstado = esAsig
-      ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700">Asignado</span>'
-      : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Disponible</span>';
+      ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 shrink-0">Asignado</span>'
+      : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 shrink-0">Disponible</span>';
 
     const infoBien = esAsig && item.bien_publico
       ? `<div>
@@ -3205,25 +3248,65 @@ function renderizarFilasTablaQr(items) {
       ? `<button onclick="verFichaBien(${item.bien_id})" class="p-1.5 text-slate-400 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition" title="Ver Ficha del Bien"><i class="fa-solid fa-eye text-xs"></i></button>`
       : `<button onclick="abrirModalAsignarQrEscaneado('${item.codigo}', 'buscar')" class="py-1 px-2 text-[11px] text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg font-bold transition flex items-center gap-1" title="Asignar a un bien ahora"><i class="fa-solid fa-link"></i> Asignar</button>`;
 
-    const tr = document.createElement('tr');
-    tr.className = `hover:bg-slate-50/80 transition ${isChecked ? 'bg-blue-50/50' : ''}`;
-    tr.innerHTML = `
-      <td class="py-2.5 px-3 text-center">
-        <input type="checkbox" class="qr-row-check rounded text-blue-600 focus:ring-blue-500 cursor-pointer" data-codigo="${item.codigo}" ${isChecked ? 'checked' : ''} onchange="toggleSeleccionQrItem('${item.codigo}', this.checked)">
-      </td>
-      <td class="py-2.5 px-3 font-mono font-black text-slate-900">${item.codigo}</td>
-      <td class="py-2.5 px-3">${badgeEstado}</td>
-      <td class="py-2.5 px-3">${infoBien}</td>
-      <td class="py-2.5 px-3 text-right">
-        <div class="inline-flex items-center gap-1.5 justify-end">
-          <button type="button" onclick="reimprimirQrIndividual('${item.codigo}')" class="py-1 px-2.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold rounded-lg border border-blue-200 transition text-[11px] flex items-center gap-1 shadow-2xs" title="Reimprimir esta etiqueta (2.5x2.5 cm)">
+    if (tbody) {
+      const tr = document.createElement('tr');
+      tr.className = `hover:bg-slate-50/80 transition ${isChecked ? 'bg-blue-50/50' : ''}`;
+      tr.innerHTML = `
+        <td class="py-2.5 px-3 text-center">
+          <input type="checkbox" class="qr-row-check rounded text-blue-600 focus:ring-blue-500 cursor-pointer" data-codigo="${item.codigo}" ${isChecked ? 'checked' : ''} onchange="toggleSeleccionQrItem('${item.codigo}', this.checked)">
+        </td>
+        <td class="py-2.5 px-3 font-mono font-black text-slate-900">${item.codigo}</td>
+        <td class="py-2.5 px-3">${badgeEstado}</td>
+        <td class="py-2.5 px-3">${infoBien}</td>
+        <td class="py-2.5 px-3 text-right">
+          <div class="inline-flex items-center gap-1.5 justify-end">
+            <button type="button" onclick="reimprimirQrIndividual('${item.codigo}')" class="py-1 px-2.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold rounded-lg border border-blue-200 transition text-[11px] flex items-center gap-1 shadow-2xs" title="Reimprimir esta etiqueta (2.5x2.5 cm)">
+              <i class="fa-solid fa-print"></i> Reimprimir
+            </button>
+            ${btnVerOAsignar}
+          </div>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    }
+
+    if (cardsMovil) {
+      const card = document.createElement('div');
+      card.className = `rounded-2xl border p-3 space-y-2 transition ${isChecked ? 'bg-blue-50/60 border-blue-200' : 'bg-slate-50/60 border-slate-200'}`;
+      const infoBienMovil = esAsig && item.bien_publico
+        ? `<div class="text-xs space-y-0.5 min-w-0">
+             <p class="font-bold text-slate-900">Bien Nº ${item.bien_publico}</p>
+             ${item.bien_descripcion ? `<p class="text-[11px] text-slate-600 leading-snug break-words">${item.bien_descripcion}</p>` : ''}
+             ${item.bien_unidad_trabajo ? `<p class="text-[10px] text-slate-500"><i class="fa-solid fa-location-dot text-orange-500 mr-1"></i>${item.bien_unidad_trabajo}</p>` : ''}
+           </div>`
+        : '<p class="text-[11px] text-slate-500 italic">Disponible para asignar a un bien</p>';
+
+      const btnVerOAsignarMovil = esAsig && item.bien_id
+        ? `<button type="button" onclick="verFichaBien(${item.bien_id})" class="flex-1 py-1.5 px-2.5 bg-white hover:bg-orange-50 text-slate-700 hover:text-orange-600 border border-slate-200 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1.5">
+             <i class="fa-solid fa-eye"></i> Ver Ficha
+           </button>`
+        : `<button type="button" onclick="abrirModalAsignarQrEscaneado('${item.codigo}', 'buscar')" class="flex-1 py-1.5 px-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1.5">
+             <i class="fa-solid fa-link"></i> Asignar
+           </button>`;
+
+      card.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <label class="flex items-center gap-2 cursor-pointer min-w-0">
+            <input type="checkbox" class="qr-row-check rounded text-blue-600 focus:ring-blue-500 cursor-pointer" data-codigo="${item.codigo}" ${isChecked ? 'checked' : ''} onchange="toggleSeleccionQrItem('${item.codigo}', this.checked)">
+            <span class="font-mono font-black text-sm text-slate-900">${item.codigo}</span>
+          </label>
+          ${badgeEstado}
+        </div>
+        ${infoBienMovil}
+        <div class="flex items-center gap-2 pt-2 border-t border-slate-200/70">
+          <button type="button" onclick="reimprimirQrIndividual('${item.codigo}')" class="flex-1 py-1.5 px-2.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold rounded-xl border border-blue-200 transition text-[11px] flex items-center justify-center gap-1.5">
             <i class="fa-solid fa-print"></i> Reimprimir
           </button>
-          ${btnVerOAsignar}
+          ${btnVerOAsignarMovil}
         </div>
-      </td>
-    `;
-    tbody.appendChild(tr);
+      `;
+      cardsMovil.appendChild(card);
+    }
   });
 
   if (checkMaster) {

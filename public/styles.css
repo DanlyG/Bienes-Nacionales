@@ -104,6 +104,16 @@ html, body {
   color-scheme: light;
 }
 
+@media screen and (max-width: 768px) {
+  html, body {
+    height: 100dvh;
+  }
+  main:has(#view-qr:not(.hidden) #subview-escaner-camara:not(.hidden)) {
+    overflow-y: hidden !important;
+    padding-bottom: 4.5rem !important;
+  }
+}
+
 select, input, textarea {
   color-scheme: light;
 }
