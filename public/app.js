@@ -2091,19 +2091,19 @@ async function verFichaBien(id) {
     state.bienSeleccionado = data.bien;
 
     const b = data.bien;
-    document.getElementById('edit-bien-id').value = b.id;
-    document.getElementById('edit-bien-publico').value = b.bien_publico;
+    document.getElementById('edit-bien-id').value = b.id || '';
+    document.getElementById('edit-bien-publico').value = b.bien_publico || '';
     document.getElementById('edit-codigo-qr').value = b.codigo_qr || '';
-    document.getElementById('edit-descripcion').value = b.descripcion;
+    document.getElementById('edit-descripcion').value = b.descripcion || '';
     // Precargar clasificación en dos niveles (categoría general + subcategoría)
     precargarClasificacionEdit(b.clasificacion_sudebip);
-    document.getElementById('edit-marca').value = b.marca;
-    document.getElementById('edit-modelo').value = b.modelo;
-    document.getElementById('edit-serial').value = b.serial;
+    document.getElementById('edit-marca').value = b.marca || 'NO POSEE';
+    document.getElementById('edit-modelo').value = b.modelo || 'NO POSEE';
+    document.getElementById('edit-serial').value = b.serial || 'NO POSEE';
     document.getElementById('edit-color').value = b.color || '';
     document.getElementById('edit-costo').value = b.costo || 0.0;
-    document.getElementById('edit-estado').value = b.estado;
-    document.getElementById('edit-unidad-trabajo').value = b.unidad_trabajo;
+    document.getElementById('edit-estado').value = b.estado || 'OPERATIVO';
+    document.getElementById('edit-unidad-trabajo').value = b.unidad_trabajo || '';
     await cargarResponsablesEnFiltro();
     poblarSelectResponsablesEdit(b.responsable_uso || '');
     document.getElementById('edit-observaciones').value = b.observaciones || '';
@@ -2143,8 +2143,8 @@ async function verFichaBien(id) {
         listaAsociados.innerHTML += `
           <div class="flex items-center justify-between p-2 rounded-xl bg-white border border-slate-200">
             <div>
-              <p class="font-bold text-slate-800 text-xs">${asoc.descripcion}</p>
-              <span class="text-[10px] text-slate-400 font-mono">SN: ${asoc.serial} | Cód: ${asoc.codigo_qr || 'Sin código'}</span>
+              <p class="font-bold text-slate-800 text-xs">${asoc.descripcion || 'Sin descripción'}</p>
+              <span class="text-[10px] text-slate-400 font-mono">SN: ${asoc.serial || 'NO POSEE'} | Cód: ${asoc.codigo_qr || 'Sin código'}</span>
             </div>
             <button onclick="verFichaBien(${asoc.id})" class="text-orange-600 font-bold text-xs hover:underline">
               Ver
@@ -3576,10 +3576,11 @@ async function confirmarAsignacionQr() {
   try {
     const res = await apiFetch('/api/qr/vincular', {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        codigo_qr: state.qrPendienteAsignar,
-        bien_id: state.bienVerificadoParaQr.id,
-        bien_publico: state.bienVerificadoParaQr.bien_publico
+        codigo_qr: String(state.qrPendienteAsignar).trim(),
+        bien_id: state.bienVerificadoParaQr.id || null,
+        bien_publico: state.bienVerificadoParaQr.bien_publico || ''
       })
     });
     const data = await res.json();

@@ -301,47 +301,83 @@ async function consultarQrParaReimpresion(req, res) {
 
 /**
  * POST /api/qr/vincular
- * Vincula un código QR existente (disponible o nuevo) a un bien mueble mediante su número de bien público
+ * Vincula un código QR disponible a un bien mueble existente usando su identificador/bien público.
+ * Únicamente exige:
+ *   a) Un código QR válido y en estado disponible (sin asignar a otro bien activo).
+ *   b) El identificador/Número de Bien Público existente en la base de datos.
  */
 async function vincularQr(req, res) {
   try {
-    const { codigo_qr, bien_publico, bien_id } = req.body;
+    const body = req.body || {};
+    const { codigo_qr, bien_publico, bien_id } = body;
 
-    if (!codigo_qr || (!bien_publico && !bien_id)) {
+    const rawQr = codigo_qr !== undefined && codigo_qr !== null ? String(codigo_qr).trim() : '';
+    const rawBienPublico = bien_publico !== undefined && bien_publico !== null ? String(bien_publico).trim() : '';
+    const rawBienId = bien_id !== undefined && bien_id !== null && String(bien_id).trim() !== '' ? bien_id : null;
+
+    if (!rawQr || (!rawBienPublico && !rawBienId)) {
       return res.status(400).json({
         error: 'Datos incompletos',
-        mensaje: 'Debe proporcionar el código QR y el número o ID del bien a vincular.'
+        mensaje: 'Debe proporcionar un código QR válido y el número o ID del bien a vincular.'
       });
     }
 
-    const cleanQr = codigo_qr.trim().toUpperCase();
+    const cleanQr = formatearCodigoQrFlexible(rawQr);
+    if (!cleanQr) {
+      return res.status(400).json({
+        error: 'Código QR inválido',
+        mensaje: 'El código QR proporcionado no tiene un formato válido.'
+      });
+    }
 
-    // 1. Buscar el bien
+    // 1. Buscar el bien existente (sin exigir campos descriptivos opcionales)
     let bien = null;
-    if (bien_id) {
-      bien = await db.get("SELECT * FROM bienes WHERE id = ? AND estado != 'DESINCORPORADO'", [bien_id]);
-    } else {
-      bien = await db.get("SELECT * FROM bienes WHERE bien_publico = ? AND estado != 'DESINCORPORADO'", [bien_publico.trim()]);
+    if (rawBienId) {
+      bien = await db.get("SELECT * FROM bienes WHERE id = ? AND estado != 'DESINCORPORADO'", [rawBienId]);
+    }
+    if (!bien && rawBienPublico) {
+      bien = await db.get(
+        "SELECT * FROM bienes WHERE UPPER(TRIM(bien_publico)) = UPPER(?) AND estado != 'DESINCORPORADO' ORDER BY es_periferico ASC, id ASC LIMIT 1",
+        [rawBienPublico]
+      );
     }
 
     if (!bien) {
       return res.status(404).json({
         error: 'Bien no encontrado',
-        mensaje: `No se encontró ningún bien activo correspondiente a '${bien_publico || bien_id}'.`
+        mensaje: `No se encontró ningún bien activo correspondiente a '${rawBienPublico || rawBienId}'.`
       });
     }
 
-    // 2. Verificar que el código QR no pertenezca ya a otro bien
+    // 2. Verificar que el código QR esté disponible (no asignado a otro bien activo)
+    const qrAlt = cleanQr.replace(/^QR(\d+)$/, 'QR-$1');
     const qrEnUso = await db.get(
-      "SELECT id, bien_publico, descripcion FROM bienes WHERE codigo_qr = ? AND id != ? AND estado != 'DESINCORPORADO'",
-      [cleanQr, bien.id]
+      "SELECT id, bien_publico, descripcion FROM bienes WHERE (UPPER(TRIM(codigo_qr)) = ? OR UPPER(TRIM(codigo_qr)) = ?) AND id != ? AND estado != 'DESINCORPORADO'",
+      [cleanQr, qrAlt, bien.id]
     );
 
     if (qrEnUso) {
       return res.status(400).json({
         error: 'Código QR ya ocupado',
-        mensaje: `El código '${cleanQr}' ya está asignado al bien Nº '${qrEnUso.bien_publico}' (${qrEnUso.descripcion}).`
+        mensaje: `El código '${cleanQr}' ya está asignado al bien Nº '${qrEnUso.bien_publico}' (${qrEnUso.descripcion || 'Sin descripción'}).`
       });
+    }
+
+    const qrDb = await db.get(
+      'SELECT id, codigo, estado, bien_id, bien_publico FROM codigos_qr WHERE UPPER(TRIM(codigo)) = ? OR UPPER(TRIM(codigo)) = ?',
+      [cleanQr, qrAlt]
+    );
+    if (qrDb && qrDb.estado === 'ASIGNADO' && qrDb.bien_id && Number(qrDb.bien_id) !== Number(bien.id)) {
+      const otroBienActivo = await db.get(
+        "SELECT id, bien_publico FROM bienes WHERE id = ? AND estado != 'DESINCORPORADO'",
+        [qrDb.bien_id]
+      );
+      if (otroBienActivo) {
+        return res.status(400).json({
+          error: 'Código QR no disponible',
+          mensaje: `El código '${cleanQr}' ya se encuentra asignado al bien Nº '${otroBienActivo.bien_publico}'.`
+        });
+      }
     }
 
     // 3. Actualizar el bien en la tabla bienes
@@ -351,11 +387,10 @@ async function vincularQr(req, res) {
     );
 
     // 4. Actualizar o insertar en la tabla codigos_qr
-    const qrDb = await db.get('SELECT id FROM codigos_qr WHERE codigo = ?', [cleanQr]);
     if (qrDb) {
       await db.run(
-        "UPDATE codigos_qr SET estado = 'ASIGNADO', bien_id = ?, bien_publico = ?, asignado_en = CURRENT_TIMESTAMP WHERE codigo = ?",
-        [bien.id, bien.bien_publico, cleanQr]
+        "UPDATE codigos_qr SET estado = 'ASIGNADO', bien_id = ?, bien_publico = ?, asignado_en = CURRENT_TIMESTAMP WHERE id = ?",
+        [bien.id, bien.bien_publico, qrDb.id]
       );
     } else {
       await db.run(

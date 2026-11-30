@@ -452,24 +452,56 @@ async function buscarPorCodigo(req, res) {
     const cleanCodigo = codigo.trim();
     const cleanUpper = cleanCodigo.toUpperCase();
 
-    // Normalizar formato de código QR (ej: qr1, qr-001, QR 1 -> QR001)
+    // Normalizar formato de código QR (ej: qr1, qr-001, QR 1 -> QR001 y variante QR-001)
     let codigoQrNormalizado = cleanUpper;
+    let codigoQrConGuion = cleanUpper;
     const matchQr = cleanUpper.match(/^QR[\-_ ]?(\d+)$/i);
     if (matchQr) {
-      codigoQrNormalizado = `QR${String(parseInt(matchQr[1], 10)).padStart(3, '0')}`;
+      const numPad = String(parseInt(matchQr[1], 10)).padStart(3, '0');
+      codigoQrNormalizado = `QR${numPad}`;
+      codigoQrConGuion = `QR-${numPad}`;
     }
 
-    // 1. Buscar coincidencia por código QR (tolerante a mayúsculas y formato normalizado)
+    // 1. Buscar coincidencia por código QR en bienes (tolerante a mayúsculas y formato con/sin guion)
     let items = await db.query(
       `SELECT * FROM bienes 
-       WHERE (UPPER(TRIM(codigo_qr)) = ? OR UPPER(TRIM(codigo_qr)) = ?) AND estado != 'DESINCORPORADO'`,
-      [cleanUpper, codigoQrNormalizado]
+       WHERE (UPPER(TRIM(codigo_qr)) = ? OR UPPER(TRIM(codigo_qr)) = ? OR UPPER(TRIM(codigo_qr)) = ?)
+         AND estado != 'DESINCORPORADO'
+       ORDER BY es_periferico ASC, id ASC`,
+      [cleanUpper, codigoQrNormalizado, codigoQrConGuion]
     );
 
-    // 2. Si no encontró por QR, buscar por bien_publico
+    // 2. Si no encontró directo en bienes, verificar si el QR está ASIGNADO en codigos_qr
+    //    y tomar el Número de Bien Público asociado como clave principal de consulta
+    if (items.length === 0 && matchQr) {
+      const qrAsignado = await db.get(
+        `SELECT bien_id, bien_publico FROM codigos_qr
+         WHERE (UPPER(TRIM(codigo)) = ? OR UPPER(TRIM(codigo)) = ? OR UPPER(TRIM(codigo)) = ?)
+           AND estado = 'ASIGNADO'`,
+        [cleanUpper, codigoQrNormalizado, codigoQrConGuion]
+      );
+      if (qrAsignado) {
+        if (qrAsignado.bien_publico) {
+          items = await db.query(
+            `SELECT * FROM bienes WHERE UPPER(TRIM(bien_publico)) = UPPER(TRIM(?)) AND estado != 'DESINCORPORADO'
+             ORDER BY es_periferico ASC, id ASC`,
+            [qrAsignado.bien_publico]
+          );
+        }
+        if (items.length === 0 && qrAsignado.bien_id) {
+          items = await db.query(
+            `SELECT * FROM bienes WHERE id = ? AND estado != 'DESINCORPORADO'`,
+            [qrAsignado.bien_id]
+          );
+        }
+      }
+    }
+
+    // 3. Si no encontró por QR, buscar directamente por bien_publico
     if (items.length === 0) {
       items = await db.query(
-        `SELECT * FROM bienes WHERE UPPER(TRIM(bien_publico)) = ? AND estado != 'DESINCORPORADO'`,
+        `SELECT * FROM bienes WHERE UPPER(TRIM(bien_publico)) = ? AND estado != 'DESINCORPORADO'
+         ORDER BY es_periferico ASC, id ASC`,
         [cleanUpper]
       );
     }
