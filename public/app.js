@@ -898,6 +898,37 @@ async function ejecutarBusquedaEstetica() {
 // ==============================================================================
 // 8. BOTÓN "ASOCIAR CON OTRO BIEN" Y AUTORELLENO DE PERIFÉRICOS
 // ==============================================================================
+
+/**
+ * Muestra u oculta el panel de vinculación con equipo principal al marcar el check de periférico en Alta de Nuevo Bien
+ */
+function togglePanelPerifericoNuevo(checked) {
+  const panel = document.getElementById('panel-asociar-periferico-nuevo');
+  const input = document.getElementById('nuevo-asociar-target-bien');
+  if (!panel) return;
+
+  if (checked) {
+    panel.classList.remove('hidden');
+    if (input) setTimeout(() => input.focus(), 100);
+  } else {
+    panel.classList.add('hidden');
+  }
+}
+
+/**
+ * Ejecuta la vinculación directamente desde el panel desplegable del check de periférico
+ */
+async function ejecutarAsociacionPerifericoInline() {
+  const input = document.getElementById('nuevo-asociar-target-bien');
+  const codigo = input ? input.value.trim() : '';
+  if (!codigo) {
+    mostrarError('Campo requerido', 'Ingrese el Número de Bien Público del equipo principal.');
+    if (input) input.focus();
+    return;
+  }
+  await asociarBienPrincipalPorCodigo(codigo, 'nuevo');
+}
+
 function abrirModalAsociarBien(contexto) {
   state.contextoAsociar = contexto; // 'nuevo' o 'edit'
   const input = document.getElementById('asociar-target-bien');
@@ -918,14 +949,20 @@ async function ejecutarAsociacionBien() {
   }
 
   cerrarModalAsociarBien();
+  await asociarBienPrincipalPorCodigo(codigo, state.contextoAsociar);
+}
 
+/**
+ * Busca el equipo principal por su código y autorrellena Número de Bien, Área, Custodio y Clasificación
+ */
+async function asociarBienPrincipalPorCodigo(codigo, contexto) {
   try {
     const res = await apiFetch(`/api/bienes/buscar?codigo=${encodeURIComponent(codigo)}`);
     const data = await res.json();
 
     if (!res.ok || !data.encontrado) {
       mostrarError('Bien no encontrado', `El bien '${codigo}' no existe en la base de datos. Puede continuar registrándolo manualmente con ese número.`);
-      if (state.contextoAsociar === 'nuevo') {
+      if (contexto === 'nuevo') {
         document.getElementById('nuevo-bien-publico').value = codigo;
         document.getElementById('nuevo-es-periferico').checked = true;
       }
@@ -935,7 +972,7 @@ async function ejecutarAsociacionBien() {
     const principal = data.bien;
 
     // Autorelleno inteligente en el formulario correspondiente
-    if (state.contextoAsociar === 'nuevo') {
+    if (contexto === 'nuevo') {
       document.getElementById('nuevo-bien-publico').value = principal.bien_publico;
       document.getElementById('nuevo-unidad-trabajo').value = principal.unidad_trabajo;
       document.getElementById('nuevo-responsable').value = principal.responsable_uso || '';
@@ -2353,6 +2390,8 @@ async function guardarEdicionConsciente(e) {
 // ==============================================================================
 function abrirModalNuevoBien() {
   document.getElementById('form-nuevo-bien').reset();
+  const panelPerif = document.getElementById('panel-asociar-periferico-nuevo');
+  if (panelPerif) panelPerif.classList.add('hidden');
   poblarSelectsAreas();
   document.getElementById('modal-nuevo-bien').classList.remove('hidden');
 }
@@ -4381,24 +4420,67 @@ async function abrirInformeDesincorporaciones() {
     const items = await res.json();
 
     const tbody = document.getElementById('tabla-informe-desinc-body');
-    tbody.innerHTML = '';
+    const listaMovil = document.getElementById('lista-informe-desinc-movil');
+    if (tbody) tbody.innerHTML = '';
+    if (listaMovil) listaMovil.innerHTML = '';
 
     if (items.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" class="py-6 text-center text-slate-400">No hay bienes desincorporados registrados.</td></tr>';
+      if (tbody) {
+        tbody.innerHTML = '<tr><td colspan="8" class="py-6 text-center text-slate-400">No hay bienes desincorporados registrados.</td></tr>';
+      }
+      if (listaMovil) {
+        listaMovil.innerHTML = '<div class="py-6 text-center text-xs text-slate-400">No hay bienes desincorporados registrados.</div>';
+      }
     } else {
       items.forEach(d => {
-        tbody.innerHTML += `
-          <tr class="hover:bg-red-50/30">
-            <td class="py-2.5 px-2.5 text-[11px] text-slate-500 font-mono">${d.fecha}</td>
-            <td class="py-2.5 px-2.5 font-mono font-bold text-slate-900">${d.bien_publico}</td>
-            <td class="py-2.5 px-2.5 font-semibold text-slate-800">${d.descripcion_bien}</td>
-            <td class="py-2.5 px-2.5 text-[11px] font-mono text-slate-500">${d.serial || 'NO POSEE'}</td>
-            <td class="py-2.5 px-2.5 text-[11px] font-bold text-slate-700">${d.unidad_trabajo || 'DEPOSITO'}</td>
-            <td class="py-2.5 px-2.5 text-[11px] text-slate-700 font-medium">${d.responsable_uso || 'SIN ASIGNAR'}</td>
-            <td class="py-2.5 px-2.5 text-slate-600 max-w-xs truncate" title="${d.motivo_justificacion}">${d.motivo_justificacion}</td>
-            <td class="py-2.5 px-2.5 text-slate-500 font-semibold">${d.desincorporado_por}</td>
-          </tr>
-        `;
+        if (tbody) {
+          tbody.innerHTML += `
+            <tr class="hover:bg-red-50/30">
+              <td class="py-2.5 px-2.5 text-[11px] text-slate-500 font-mono">${d.fecha}</td>
+              <td class="py-2.5 px-2.5 font-mono font-bold text-slate-900">${d.bien_publico}</td>
+              <td class="py-2.5 px-2.5 font-semibold text-slate-800">${d.descripcion_bien}</td>
+              <td class="py-2.5 px-2.5 text-[11px] font-mono text-slate-500">${d.serial || 'NO POSEE'}</td>
+              <td class="py-2.5 px-2.5 text-[11px] font-bold text-slate-700">${d.unidad_trabajo || 'DEPOSITO'}</td>
+              <td class="py-2.5 px-2.5 text-[11px] text-slate-700 font-medium">${d.responsable_uso || 'SIN ASIGNAR'}</td>
+              <td class="py-2.5 px-2.5 text-slate-600 max-w-xs truncate" title="${d.motivo_justificacion}">${d.motivo_justificacion}</td>
+              <td class="py-2.5 px-2.5 text-slate-500 font-semibold">${d.desincorporado_por}</td>
+            </tr>
+          `;
+        }
+
+        // Tarjeta móvil compacta sin scroll horizontal
+        if (listaMovil) {
+          listaMovil.innerHTML += `
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono font-black text-slate-900 bg-white border border-slate-200 px-2 py-0.5 rounded-lg">${d.bien_publico}</span>
+                <span class="text-[10px] font-mono text-slate-500">${d.fecha}</span>
+              </div>
+              <p class="font-bold text-slate-800 leading-snug break-words">${d.descripcion_bien}</p>
+              <div class="grid grid-cols-2 gap-1.5 text-[11px] bg-white rounded-xl p-2 border border-slate-100">
+                <div class="min-w-0">
+                  <span class="text-[9px] font-bold uppercase text-slate-400 block">Serial</span>
+                  <span class="font-mono text-slate-700 break-all">${d.serial || 'NO POSEE'}</span>
+                </div>
+                <div class="min-w-0">
+                  <span class="text-[9px] font-bold uppercase text-slate-400 block">Unidad</span>
+                  <span class="font-bold text-slate-700 break-words">${d.unidad_trabajo || 'DEPOSITO'}</span>
+                </div>
+                <div class="min-w-0">
+                  <span class="text-[9px] font-bold uppercase text-slate-400 block">Custodio</span>
+                  <span class="text-slate-700 break-words">${d.responsable_uso || 'SIN ASIGNAR'}</span>
+                </div>
+                <div class="min-w-0">
+                  <span class="text-[9px] font-bold uppercase text-slate-400 block">Autorizado por</span>
+                  <span class="font-semibold text-slate-700 break-words">${d.desincorporado_por}</span>
+                </div>
+              </div>
+              <div class="text-[11px] text-red-900 bg-red-50/80 border border-red-100 rounded-xl p-2 break-words">
+                <span class="font-bold">Motivo:</span> ${d.motivo_justificacion}
+              </div>
+            </div>
+          `;
+        }
       });
     }
 
