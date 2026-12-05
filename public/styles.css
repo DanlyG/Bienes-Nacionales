@@ -132,11 +132,16 @@ select, input, textarea {
   overflow-x: hidden;
 }
 @media print {
-  body {
+  html, body {
+    height: auto !important;
+    overflow: visible !important;
     background: #FFFFFF !important;
     color: #000000 !important;
     font-size: 10pt;
   }
+  /* Ocultar toda la interfaz del sistema excepto el informe oficial de desincorporados */
+  body > *:not(#modal-informe-desinc),
+  #app-shell, #view-login, #splash-screen,
   header, nav, #app-topbar, #mobile-nav, .no-print, button, .modal-backdrop button,
   #modal-buscar-bien-estetico, #modal-detalle-bien, #modal-nuevo-bien, #modal-perfil,
   #modal-crear-usuario, #modal-editar-usuario, #modal-foto-perfil, #modal-confirmacion {
@@ -153,13 +158,19 @@ select, input, textarea {
     overflow: visible !important;
     background: transparent !important;
     padding: 0 !important;
+    margin: 0 !important;
   }
   #modal-informe-desinc > div {
     max-width: 100% !important;
     max-height: none !important;
+    overflow: visible !important;
     box-shadow: none !important;
     border: none !important;
     padding: 0 !important;
+  }
+  #modal-informe-desinc .overflow-y-auto {
+    overflow: visible !important;
+    max-height: none !important;
   }
   .print-only {
     display: block !important;
