@@ -399,7 +399,7 @@
               </span>
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3">
+            <div id="grid-acciones-rapidas" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3">
               <!-- Tarjeta 1: Escáner de Códigos de Barras -->
               <button onclick="navegarA('qr')" class="bg-gradient-to-br from-orange-500 to-orange-600 text-white p-2.5 sm:p-4 rounded-2xl shadow-md hover:shadow-lg transition text-left flex flex-col justify-between h-20 sm:h-28 group">
                 <div class="w-7 h-7 sm:w-8 sm:h-8 bg-white/20 rounded-xl flex items-center justify-center text-sm sm:text-base">
@@ -444,8 +444,8 @@
                 </div>
               </button>
 
-              <!-- Tarjeta 5: Traslado por Lote -->
-              <button onclick="navegarA('traslado')" class="col-span-2 sm:col-span-1 bg-white border border-slate-200 text-slate-800 p-2.5 sm:p-4 rounded-2xl shadow-xs hover:border-purple-400 transition text-left flex flex-row sm:flex-col items-center sm:items-start justify-start sm:justify-between gap-2.5 sm:gap-0 h-14 sm:h-28 group">
+              <!-- Tarjeta 5: Traslado por Lote (solo visible para Administrador y Root) -->
+              <button onclick="navegarA('traslado')" class="admin-only hidden col-span-2 sm:col-span-1 bg-white border border-slate-200 text-slate-800 p-2.5 sm:p-4 rounded-2xl shadow-xs hover:border-purple-400 transition text-left flex flex-row sm:flex-col items-center sm:items-start justify-start sm:justify-between gap-2.5 sm:gap-0 h-14 sm:h-28 group">
                 <div class="w-7 h-7 sm:w-8 sm:h-8 bg-purple-50 rounded-xl flex items-center justify-center text-purple-600 text-sm sm:text-base shrink-0">
                   <i class="fa-solid fa-truck-ramp-box"></i>
                 </div>

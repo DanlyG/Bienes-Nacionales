@@ -521,6 +521,18 @@ function aplicarPermisosRol() {
     }
   });
 
+  // Ajustar columnas en escritorio para Acciones Rápidas (5 tarjetas para admin/root, 4 para trabajador)
+  const gridAcciones = document.getElementById('grid-acciones-rapidas');
+  if (gridAcciones) {
+    if (rol === 'administrador' || rol === 'root') {
+      gridAcciones.classList.remove('lg:grid-cols-4');
+      gridAcciones.classList.add('lg:grid-cols-5');
+    } else {
+      gridAcciones.classList.remove('lg:grid-cols-5');
+      gridAcciones.classList.add('lg:grid-cols-4');
+    }
+  }
+
   // Invisibilidad de Root: Solo visible si el usuario activo tiene rol 'root'
   const rootElems = document.querySelectorAll('.root-only');
   rootElems.forEach(el => {
