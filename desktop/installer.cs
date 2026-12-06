@@ -25,15 +25,22 @@ namespace BienesNacionalesInstaller
                     Directory.CreateDirectory(appDir);
                 }
 
-                // Extraer el icono propio del instalador para usarlo en el acceso directo
+                // Extraer el icono HD incrustado como recurso sin pérdida de calidad
                 try
                 {
-                    Icon ico = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-                    if (ico != null)
+                    using (Stream resStream = Assembly.GetExecutingAssembly().GetManifestResourceStream("app.ico"))
                     {
-                        using (FileStream fs = new FileStream(iconPath, FileMode.Create, FileAccess.Write))
+                        if (resStream != null)
                         {
-                            ico.Save(fs);
+                            using (FileStream fs = new FileStream(iconPath, FileMode.Create, FileAccess.Write))
+                            {
+                                byte[] buffer = new byte[8192];
+                                int read;
+                                while ((read = resStream.Read(buffer, 0, buffer.Length)) > 0)
+                                {
+                                    fs.Write(buffer, 0, read);
+                                }
+                            }
                         }
                     }
                 }
