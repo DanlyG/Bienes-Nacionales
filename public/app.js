@@ -3574,20 +3574,10 @@ async function eliminarQrConDobleConfirmacion(codigos) {
     `¿Borrar ${resumenCodigos}?`,
     `${avisoVinculacion}\n\n¿Deseas continuar con la eliminación?`,
     null,
-    'Sí, continuar',
+    'Sí, borrar',
     true
   );
   if (!paso1) return;
-
-  // Segunda confirmación: confirmación definitiva
-  const paso2 = await mostrarConfirmacion(
-    'Confirmación Final (2 de 2)',
-    `Esta acción NO se puede deshacer. Confirma nuevamente que deseas borrar permanentemente ${resumenCodigos} y perder cualquier vinculación existente con bienes.`,
-    null,
-    'Borrar definitivamente',
-    true
-  );
-  if (!paso2) return;
 
   try {
     const res = await apiFetch('/api/qr/eliminar', {
