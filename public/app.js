@@ -1665,13 +1665,13 @@ function activarEdicionFila(id) {
     </td>
 
     <!-- 2. Descripción -->
-    <td class="py-2.5 px-3 align-top">
+    <td class="py-2.5 px-3 align-top max-w-[230px]">
       <textarea id="inline-desc-${id}" rows="2" class="w-full text-xs p-1.5 bg-white border border-blue-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium">${b.descripcion || ''}</textarea>
     </td>
 
     <!-- 3. Clasificación (Categoría General y Subclasificación) -->
-    <td class="py-2.5 px-3 align-top min-w-[170px]">
-      <div class="space-y-1">
+    <td class="py-2.5 px-3 align-top w-[185px] max-w-[185px]">
+      <div class="space-y-1 w-full min-w-0">
         <select id="inline-cat-${id}" onchange="manejarCambioCatInline(${id}, this.value)" class="w-full text-[10px] p-1 bg-white border border-slate-200 rounded font-semibold text-slate-800">
           <option value="">-- Cat. General --</option>
           ${categorias.map(c => `<option value="${c.codigo}" ${c.codigo === catGeneralVal ? 'selected' : ''}>${c.codigo} - ${c.descripcion}</option>`).join('')}
@@ -2027,9 +2027,9 @@ function inicializarSelectConBuscador(selectEl, opciones = {}) {
   const baseClasses = (selectEl.className || '')
     .replace(/\bhidden\b/g, '')
     .trim();
-  btn.className = `${baseClasses} flex items-center justify-between gap-1.5 text-left cursor-pointer`;
+  btn.className = `${baseClasses} max-w-full min-w-0 overflow-hidden flex items-center justify-between gap-1.5 text-left cursor-pointer`;
   btn.innerHTML = `
-    <span data-buscador-label class="truncate flex-1 min-w-0"></span>
+    <span data-buscador-label class="truncate flex-1 min-w-0 block"></span>
     <i class="fa-solid fa-chevron-down text-[9px] text-slate-400 shrink-0"></i>
   `;
 
