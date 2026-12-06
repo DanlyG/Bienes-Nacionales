@@ -2,12 +2,16 @@ using System;
 using System.Drawing;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace BienesNacionalesInstaller
 {
     static class Program
     {
+        [DllImport("shell32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+        static extern void SHChangeNotify(int wEventId, int uFlags, IntPtr dwItem1, IntPtr dwItem2);
+
         [STAThread]
         static void Main()
         {
@@ -16,7 +20,7 @@ namespace BienesNacionalesInstaller
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "BienesNacionales"
             );
-            string iconPath = Path.Combine(appDir, "app.ico");
+            string iconPath = Path.Combine(appDir, "bienes_nacionales_v2.ico");
 
             try
             {
@@ -97,6 +101,9 @@ namespace BienesNacionalesInstaller
                     scType.InvokeMember("IconLocation", BindingFlags.SetProperty, null, shortcut, new object[] { iconPath });
                 }
                 scType.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
+
+                // Notificar al Explorador de Windows para refrescar el icono inmediatamente
+                SHChangeNotify(0x08000000, 0x0000, IntPtr.Zero, IntPtr.Zero);
 
                 DialogResult resp = MessageBox.Show(
                     "¡Instalación completada!\n\nSe creó el acceso directo \"Bienes Nacionales\" en tu Escritorio.\n¿Deseas abrir la aplicación ahora?",
