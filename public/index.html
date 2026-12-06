@@ -2175,7 +2175,7 @@
         </div>
 
         <!-- Tabla editable de registros extraídos -->
-        <div class="flex-1 min-h-0 overflow-y-auto border border-slate-200 rounded-2xl">
+        <div id="contenedor-tabla-preview-pdf" class="flex-1 min-h-0 overflow-y-auto border border-slate-200 rounded-2xl">
           <table class="w-full text-left text-xs">
             <thead class="bg-slate-100 text-[10px] uppercase font-bold text-slate-600 sticky top-0 z-10">
               <tr>
@@ -2220,6 +2220,34 @@
             <i class="fa-solid fa-check-double"></i> Confirmar importación
           </button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: COMPARADOR Y RESOLUTOR DE CÓDIGO DUPLICADO EN VISTA PREVIA PDF -->
+  <div id="modal-resolver-duplicado-pdf" class="fixed inset-0 z-[85] hidden modal-backdrop flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-3xl w-full p-5 sm:p-6 shadow-2xl border border-amber-200 my-auto max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-3 shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-base">
+            <i class="fa-solid fa-code-compare"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Resolver Código Duplicado: <span id="dup-modal-codigo" class="font-mono text-orange-600"></span></h3>
+            <p id="dup-modal-diagnostico" class="text-[11px] text-slate-500">Compare los registros relacionados y elija cuál conservar o eliminar.</p>
+          </div>
+        </div>
+        <button type="button" onclick="cerrarModalResolverDuplicado()" class="text-slate-400 hover:text-slate-600">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div id="dup-modal-contenido" class="flex-1 min-h-0 overflow-y-auto space-y-3 pr-1"></div>
+
+      <div class="mt-4 pt-3 border-t border-slate-100 flex justify-end shrink-0">
+        <button type="button" onclick="cerrarModalResolverDuplicado()" class="py-2 px-5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+          Cerrar
+        </button>
       </div>
     </div>
   </div>

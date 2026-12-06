@@ -4533,8 +4533,10 @@ function revalidarPreviewCatalogoPdf() {
 
 function renderTablaPreviewCatalogoPdf() {
   const tbody = document.getElementById('tbody-preview-catalogo-pdf');
+  const contScroll = document.getElementById('contenedor-tabla-preview-pdf');
   if (!tbody) return;
 
+  const scrollPrevio = contScroll ? contScroll.scrollTop : 0;
   const q = (document.getElementById('filtro-preview-pdf')?.value || '').trim().toLowerCase();
   const soloAdv = Boolean(document.getElementById('chk-solo-advertencias-pdf')?.checked);
 
@@ -4565,12 +4567,18 @@ function renderTablaPreviewCatalogoPdf() {
              : ''}
          </div>`;
 
-    const estadoHtml = item.advertencia
-      ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold block" title="${escapeHtml(item.advertencia)}"><i class="fa-solid fa-triangle-exclamation"></i> ${escapeHtml(item.advertencia)}</span>`
-      : '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold"><i class="fa-solid fa-check"></i> OK</span>';
+    let estadoHtml = '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold"><i class="fa-solid fa-check"></i> OK</span>';
+    if (item.advertencia === 'Código duplicado') {
+      estadoHtml = `<button type="button" onclick="abrirModalResolverDuplicado(${idx})" class="w-full text-left px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-[10px] font-bold transition cursor-pointer flex items-center gap-1" title="Clic para comparar con el otro registro duplicado y resolverlo">
+        <i class="fa-solid fa-triangle-exclamation text-amber-700"></i>
+        <span class="underline decoration-dotted">Código duplicado</span>
+      </button>`;
+    } else if (item.advertencia) {
+      estadoHtml = `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold block" title="${escapeHtml(item.advertencia)}"><i class="fa-solid fa-triangle-exclamation"></i> ${escapeHtml(item.advertencia)}</span>`;
+    }
 
     filasHtml.push(`
-      <tr class="${item.advertencia ? 'bg-amber-50/40' : 'hover:bg-slate-50'}">
+      <tr data-preview-row="${idx}" class="${item.advertencia ? 'bg-amber-50/40' : 'hover:bg-slate-50'} transition-colors">
         <td class="py-1.5 px-2.5 text-slate-400 font-mono text-[10px]">${idx + 1}</td>
         <td class="py-1.5 px-2.5">${nivelBadge}</td>
         <td class="py-1.5 px-2.5">${jerarquiaTexto}</td>
@@ -4593,6 +4601,149 @@ function renderTablaPreviewCatalogoPdf() {
   tbody.innerHTML = filasHtml.length > 0
     ? filasHtml.join('')
     : '<tr><td colspan="7" class="py-6 text-center text-slate-400">No hay registros que coincidan con el filtro.</td></tr>';
+
+  if (contScroll) contScroll.scrollTop = scrollPrevio;
+}
+
+function abrirModalResolverDuplicado(idxActual) {
+  const itemActual = previewCatalogoPdfData.items[idxActual];
+  if (!itemActual) return;
+
+  const codigo = String(itemActual.codigo || '').trim();
+  const relacionados = previewCatalogoPdfData.items
+    .map((it, i) => ({ item: it, idx: i }))
+    .filter(entry => String(entry.item.codigo || '').trim() === codigo);
+
+  if (relacionados.length <= 1) {
+    revalidarPreviewCatalogoPdf();
+    renderTablaPreviewCatalogoPdf();
+    return;
+  }
+
+  const elCod = document.getElementById('dup-modal-codigo');
+  const elDiag = document.getElementById('dup-modal-diagnostico');
+  const cont = document.getElementById('dup-modal-contenido');
+  if (elCod) elCod.textContent = codigo;
+
+  // Clasificar si es doble lectura (una vacía o descripciones iguales) vs duplicación real
+  const descsNoVacias = relacionados.map(r => String(r.item.descripcion || '').trim()).filter(Boolean);
+  const tieneVacia = relacionados.some(r => String(r.item.descripcion || '').trim().length < 2);
+  const unicas = new Set(descsNoVacias.map(d => d.toUpperCase()));
+  const tipoDiag = (tieneVacia || unicas.size <= 1)
+    ? 'Posible doble lectura en el PDF (una fila vacía o descripción idéntica).'
+    : 'Duplicación con descripciones distintas: revisa cuál descripción deseas conservar.';
+  if (elDiag) elDiag.textContent = `${relacionados.length} registros comparten el código ${codigo}. ${tipoDiag}`;
+
+  if (cont) {
+    cont.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">${relacionados.map(({ item, idx }) => {
+      const esActual = idx === idxActual;
+      const descTxt = String(item.descripcion || '').trim();
+      const nivelTxt = item.nivel === 'general'
+        ? 'Categoría General'
+        : (String(item.codigo || '').endsWith('-0000') ? 'Subcategoría' : 'Específica / Ítem');
+      const jerarquia = item.nivel === 'general'
+        ? 'Nivel principal'
+        : `${item.categoria_general_codigo || ''} ${item.categoria_general_nombre || ''}${item.subcategoria_nombre && item.subcategoria_codigo !== item.codigo ? ' → ' + item.subcategoria_nombre : ''}`;
+
+      return `
+        <div class="rounded-2xl border p-3.5 space-y-2.5 flex flex-col justify-between ${esActual ? 'border-blue-300 bg-blue-50/40' : 'border-amber-200 bg-amber-50/30'}">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold ${esActual ? 'bg-blue-600 text-white' : 'bg-amber-200 text-amber-900'}">
+                ${esActual ? `Registro Actual (Fila #${idx + 1})` : `Otro Registro (Fila #${idx + 1})`}
+              </span>
+              ${item.pagina ? `<span class="text-[10px] font-semibold text-slate-400">Pág. ${item.pagina}</span>` : ''}
+            </div>
+            <div class="text-[11px] text-slate-600">
+              <span class="font-bold text-slate-800">${escapeHtml(nivelTxt)}</span> · <span class="text-slate-500">${escapeHtml(jerarquia)}</span>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-2.5 text-xs">
+              <span class="block text-[10px] uppercase font-bold text-slate-400 mb-0.5">Descripción</span>
+              ${descTxt
+                ? `<p class="font-semibold text-slate-800 break-words">${escapeHtml(descTxt)}</p>`
+                : '<p class="italic text-red-600 font-semibold">(Descripción vacía)</p>'}
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-200/70">
+            ${!esActual ? `
+              <button type="button" onclick="irAFilaPreviewPdf(${idx})" class="py-1.5 px-2.5 bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 rounded-xl text-[11px] font-bold transition flex items-center gap-1">
+                <i class="fa-solid fa-location-crosshairs"></i> Ir a la otra fila
+              </button>` : ''}
+            <button type="button" onclick="conservarSoloEsteDuplicado(${idx})" class="flex-1 py-1.5 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1">
+              <i class="fa-solid fa-check"></i> Conservar solo este
+            </button>
+            <button type="button" onclick="eliminarDuplicadoDesdeModal(${idx}, ${idxActual})" class="py-1.5 px-2.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl text-[11px] font-bold transition flex items-center gap-1" title="Eliminar esta fila">
+              <i class="fa-solid fa-trash-can"></i> Eliminar
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('')}</div>`;
+  }
+
+  document.getElementById('modal-resolver-duplicado-pdf')?.classList.remove('hidden');
+}
+
+function cerrarModalResolverDuplicado() {
+  document.getElementById('modal-resolver-duplicado-pdf')?.classList.add('hidden');
+}
+
+function irAFilaPreviewPdf(idxDestino) {
+  cerrarModalResolverDuplicado();
+  let filaEl = document.querySelector(`tr[data-preview-row="${idxDestino}"]`);
+  // Si la fila está oculta por el filtro de texto, limpiar solo el filtro si hace falta
+  if (!filaEl) {
+    const filtro = document.getElementById('filtro-preview-pdf');
+    if (filtro && filtro.value) {
+      filtro.value = '';
+      renderTablaPreviewCatalogoPdf();
+      filaEl = document.querySelector(`tr[data-preview-row="${idxDestino}"]`);
+    }
+  }
+  if (filaEl) {
+    filaEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    filaEl.classList.add('ring-2', 'ring-blue-500', 'bg-blue-100/70');
+    setTimeout(() => {
+      filaEl.classList.remove('ring-2', 'ring-blue-500', 'bg-blue-100/70');
+    }, 2200);
+  }
+}
+
+function conservarSoloEsteDuplicado(idxConservar) {
+  const elegido = previewCatalogoPdfData.items[idxConservar];
+  if (!elegido) return;
+  const codigo = String(elegido.codigo || '').trim();
+
+  previewCatalogoPdfData.items = previewCatalogoPdfData.items.filter(
+    (it, i) => i === idxConservar || String(it.codigo || '').trim() !== codigo
+  );
+  cerrarModalResolverDuplicado();
+  revalidarPreviewCatalogoPdf();
+  renderTablaPreviewCatalogoPdf();
+  mostrarNotificacionFlotante(`Código ${codigo} resuelto: se conservó la fila seleccionada.`, 'success');
+}
+
+function eliminarDuplicadoDesdeModal(idxEliminar, idxActualAnterior) {
+  const eliminado = previewCatalogoPdfData.items[idxEliminar];
+  if (!eliminado) return;
+  const codigo = String(eliminado.codigo || '').trim();
+
+  previewCatalogoPdfData.items.splice(idxEliminar, 1);
+  revalidarPreviewCatalogoPdf();
+  renderTablaPreviewCatalogoPdf();
+
+  const restantes = previewCatalogoPdfData.items
+    .map((it, i) => ({ it, i }))
+    .filter(e => String(e.it.codigo || '').trim() === codigo);
+
+  if (restantes.length <= 1) {
+    cerrarModalResolverDuplicado();
+    mostrarNotificacionFlotante(`Duplicado de ${codigo} resuelto.`, 'success');
+  } else {
+    const nuevoIdxActual = restantes[0].i;
+    abrirModalResolverDuplicado(nuevoIdxActual);
+  }
 }
 
 function editarCeldaPreviewPdf(idx, campo, valor) {

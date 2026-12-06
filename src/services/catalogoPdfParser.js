@@ -338,7 +338,53 @@ async function parsearCatalogoPdf(pdfBuffer) {
     );
   }
 
-  const items = asignarJerarquia(itemsCrudos);
+  // 3. Depuración preventiva de lecturas dobles vacías o idénticas (ej. índice vs cuerpo)
+  //    - Si un mismo código aparece con descripción válida y también con descripción vacía (< 3 chars),
+  //      se descarta automáticamente la lectura vacía para no generar falsos duplicados.
+  //    - Si un mismo código aparece dos veces con la MISMA descripción exacta, se conserva solo uno.
+  //    - Si tiene descripciones DISTINTAS, se conservan ambos para que el usuario decida en la vista previa.
+  const porCodigo = new Map();
+  for (const it of itemsCrudos) {
+    if (!porCodigo.has(it.codigo)) porCodigo.set(it.codigo, []);
+    porCodigo.get(it.codigo).push(it);
+  }
+
+  const itemsDepurados = [];
+  let autoDepurados = 0;
+
+  for (const [, grupo] of porCodigo.entries()) {
+    if (grupo.length === 1) {
+      itemsDepurados.push(grupo[0]);
+      continue;
+    }
+
+    const conTexto = grupo.filter(g => String(g.descripcion || '').trim().length >= 3);
+    const pool = conTexto.length > 0 ? conTexto : grupo;
+    autoDepurados += (grupo.length - pool.length);
+
+    // Deduplicar descripciones idénticas dentro del mismo código
+    const vistosDesc = new Set();
+    const unicos = [];
+    for (const g of pool) {
+      const descKey = String(g.descripcion || '').trim().toUpperCase();
+      if (!vistosDesc.has(descKey)) {
+        vistosDesc.add(descKey);
+        unicos.push(g);
+      } else {
+        autoDepurados++;
+      }
+    }
+
+    for (const u of unicos) {
+      u.advertencia = unicos.length > 1
+        ? 'Código duplicado en el PDF'
+        : (String(u.descripcion || '').trim().length < 3 ? 'Descripción vacía o muy corta' : null);
+      itemsDepurados.push(u);
+    }
+  }
+
+  // Conservar orden original de aparición (por página y orden de lectura)
+  const items = asignarJerarquia(itemsDepurados);
   const advertenciasCount = items.filter(i => Boolean(i.advertencia)).length;
 
   return {
@@ -348,6 +394,7 @@ async function parsearCatalogoPdf(pdfBuffer) {
       lineas_totales: totalLineasRaw,
       registros_detectados: items.length,
       lineas_descartadas: totalDescartadas,
+      auto_depurados: autoDepurados,
       advertencias: advertenciasCount,
       muestra_descartadas: descartadasMuestra
     }
