@@ -57,7 +57,7 @@ async function obtenerResumenDashboard(req, res) {
       FROM bienes b
       LEFT JOIN catalogo_sudebip cs ON b.clasificacion_sudebip = cs.codigo
       WHERE b.estado != 'DESINCORPORADO'
-      GROUP BY b.clasificacion_sudebip, cs.descripcion, cs.codigo_padre
+      GROUP BY b.clasificacion_sudebip, cs.descripcion, b.subcategoria, cs.codigo_padre
       ORDER BY total_bienes DESC
     `);
 
@@ -68,7 +68,7 @@ async function obtenerResumenDashboard(req, res) {
         COUNT(*) as total_bienes,
         SUM(CASE WHEN b.estado = 'OPERATIVO' THEN 1 ELSE 0 END) as operativos,
         SUM(CASE WHEN b.estado = 'INOPERATIVO' THEN 1 ELSE 0 END) as inoperativos,
-        GROUP_CONCAT(DISTINCT b.clasificacion_sudebip) as codigos_presentes
+        STRING_AGG(DISTINCT b.clasificacion_sudebip, ',') as codigos_presentes
       FROM bienes b
       WHERE b.estado != 'DESINCORPORADO'
       GROUP BY b.unidad_trabajo
