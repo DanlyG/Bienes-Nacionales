@@ -41,6 +41,15 @@ const state = {
 
 const DURACION_JORNADA_MS = 8 * 60 * 60 * 1000;
 
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 // ==============================================================================
 // 1. SISTEMA DE MODALES ESTÉTICOS (ÉXITO, ERROR Y CONFIRMACIÓN)
 // ==============================================================================

@@ -15,6 +15,7 @@
 
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
 const path = require('path');
 const fs = require('fs');
@@ -32,15 +33,36 @@ const HTTPS_PORT = process.env.HTTPS_PORT || 3443;
 app.set('trust proxy', 1);
 
 // ==============================================================================
-// MIDDLEWARES GENERALES
+// MIDDLEWARES GENERALES Y SEGURIDAD
 // ==============================================================================
+app.use(helmet({
+  contentSecurityPolicy: false,
+  crossOriginEmbedderPolicy: false
+}));
+
+const allowedOrigins = [
+  'https://bienes-nacionales.vercel.app',
+  /^https:\/\/bienes-nacionales-[a-z0-9-]+-danlyg\.vercel\.app$/i,
+  /^http:\/\/localhost(:\d+)?$/i,
+  /^http:\/\/127\.0\.0\.1(:\d+)?$/i
+];
+if (process.env.CORS_ORIGIN) {
+  allowedOrigins.push(process.env.CORS_ORIGIN);
+}
+
 app.use(cors({
-  origin: true,
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true);
+    const permitido = allowedOrigins.some((rule) =>
+      rule instanceof RegExp ? rule.test(origin) : rule === origin
+    );
+    return permitido ? callback(null, true) : callback(new Error('Origen no permitido por CORS'));
+  },
   credentials: true
 }));
 app.use(cookieParser());
-app.use(express.json({ limit: '20mb' }));
-app.use(express.urlencoded({ extended: true, limit: '20mb' }));
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Servir la carpeta pública (Frontend PWA estático) con prevención de caché en archivos clave
 app.use(express.static(path.join(__dirname, 'public'), {
@@ -81,10 +103,13 @@ app.use((err, req, res, next) => {
   if (res.headersSent) {
     return next(err);
   }
+  const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
   const statusCode = err.status || (err.name === 'MulterError' ? 400 : 500);
   return res.status(statusCode).json({
     error: err.name || 'Error en el servidor',
-    mensaje: err.message || 'Ocurrió un error inesperado al procesar la solicitud.'
+    mensaje: isProd && statusCode >= 500
+      ? 'Ocurrió un error interno al procesar la solicitud.'
+      : (err.message || 'Ocurrió un error inesperado al procesar la solicitud.')
   });
 });
 

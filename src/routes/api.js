@@ -12,7 +12,20 @@
 
 const express = require('express');
 const multer = require('multer');
+const rateLimit = require('express-rate-limit');
 const router = express.Router();
+
+// Limitador de intentos de inicio de sesión contra ataques de fuerza bruta
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutos
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'Demasiados intentos',
+    mensaje: 'Demasiados intentos de inicio de sesión. Por favor espere 15 minutos antes de volver a intentar.'
+  }
+});
 
 // Middlewares de autenticación y roles
 const { verificarAutenticacion, autorizarRoles } = require('../middleware/auth');
@@ -56,7 +69,7 @@ function uploadSeguro(campo) {
 // ==============================================================================
 // 1. RUTAS DE AUTENTICACIÓN Y SESIÓN
 // ==============================================================================
-router.post('/auth/login', authController.login);
+router.post('/auth/login', loginLimiter, authController.login);
 router.post('/auth/logout', authController.logout);
 router.post('/auth/ping', verificarAutenticacion, authController.registrarPingActividad);
 

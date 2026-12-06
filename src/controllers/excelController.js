@@ -1764,7 +1764,21 @@ async function subirLogoMaestroPlantilla(req, res) {
       return res.status(400).json({ error: 'No se ha adjuntado ninguna imagen para el logotipo.' });
     }
 
-    const ext = path.extname(req.file.originalname || '').toLowerCase() || '.png';
+    const ext = path.extname(req.file.originalname || '').toLowerCase();
+    const allowedExts = ['.png', '.jpg', '.jpeg', '.webp'];
+    if (!allowedExts.includes(ext)) {
+      return res.status(400).json({ error: 'Formato de logotipo no permitido. Solo se aceptan imágenes PNG, JPG o WEBP.' });
+    }
+
+    // Verificar firma binaria (magic bytes) para evitar archivos HTML/SVG renombrados
+    const buf = req.file.buffer;
+    const isPng = buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47;
+    const isJpg = buf.length >= 3 && buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF;
+    const isWebp = buf.length >= 12 && buf.slice(0, 4).toString('ascii') === 'RIFF' && buf.slice(8, 12).toString('ascii') === 'WEBP';
+    if (!isPng && !isJpg && !isWebp) {
+      return res.status(400).json({ error: 'El archivo adjunto no es una imagen válida (PNG, JPG o WEBP).' });
+    }
+
     const fileName = `logo_${posicion}${ext}`;
     const targetPath = path.join(__dirname, '../../public/img', fileName);
 

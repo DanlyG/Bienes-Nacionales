@@ -521,14 +521,21 @@ async function generarHojaImpresion(req, res) {
       etiquetas.push({ codigo: c, dataUrl });
     }
 
-    const esReimpresion = req.query.reimpresion === '1' || Boolean(codigo) || Boolean(req.query.codigos);
-    const encabezadoTitulo = esReimpresion
-      ? `Reimpresión de Etiquetas QR (${etiquetas.length} ${etiquetas.length === 1 ? 'unidad' : 'unidades'})`
-      : `Lote de Etiquetas QR (${etiquetas.length} ${etiquetas.length === 1 ? 'unidad' : 'unidades'})`;
+    const escapeHtml = (str) => String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
 
-    const detalleRango = etiquetas.length === 1
+    const esReimpresion = req.query.reimpresion === '1' || Boolean(codigo) || Boolean(req.query.codigos);
+    const encabezadoTitulo = escapeHtml(esReimpresion
+      ? `Reimpresión de Etiquetas QR (${etiquetas.length} ${etiquetas.length === 1 ? 'unidad' : 'unidades'})`
+      : `Lote de Etiquetas QR (${etiquetas.length} ${etiquetas.length === 1 ? 'unidad' : 'unidades'})`);
+
+    const detalleRango = escapeHtml(etiquetas.length === 1
       ? `Código: ${etiquetas[0].codigo}`
-      : `Rango: ${etiquetas[0].codigo} - ${etiquetas[etiquetas.length - 1].codigo}`;
+      : `Rango: ${etiquetas[0].codigo} - ${etiquetas[etiquetas.length - 1].codigo}`);
 
     // Retornar HTML auto-imprimible con estilos exactos de 2.5 x 2.5 cm
     const html = `<!DOCTYPE html>
@@ -671,8 +678,8 @@ async function generarHojaImpresion(req, res) {
     <div class="labels-grid">
       ${etiquetas.map(e => `
         <div class="qr-card">
-          <img src="${e.dataUrl}" alt="${e.codigo}" />
-          <div class="qr-text">${e.codigo}</div>
+          <img src="${e.dataUrl}" alt="${escapeHtml(e.codigo)}" />
+          <div class="qr-text">${escapeHtml(e.codigo)}</div>
         </div>
       `).join('')}
     </div>

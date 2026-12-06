@@ -17,6 +17,13 @@ const jwt = require('jsonwebtoken');
 const { db } = require('../../database/db');
 const { JWT_SECRET } = require('../middleware/auth');
 
+function validarFotoPerfil(foto) {
+  if (!foto) return true;
+  if (typeof foto !== 'string' || foto.length > 2 * 1024 * 1024) return false;
+  if (foto.startsWith('/img/')) return !foto.includes('..');
+  return /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(foto);
+}
+
 /**
  * Iniciar Sesión con selector de rol en UI
  */
@@ -30,19 +37,11 @@ async function login(req, res) {
 
     // Buscar usuario en base de datos
     const user = await db.get('SELECT * FROM usuarios WHERE username = ?', [username.trim()]);
-    if (!user) {
+    const match = user ? await bcrypt.compare(password, user.password) : false;
+    if (!user || !match) {
       return res.status(401).json({
-        error: 'Usuario inválido',
-        mensaje: `El usuario '${username.trim()}' no se encuentra registrado en el sistema.`
-      });
-    }
-
-    // Validar contraseña hasheada con bcrypt
-    const match = await bcrypt.compare(password, user.password);
-    if (!match) {
-      return res.status(401).json({
-        error: 'Contraseña inválida',
-        mensaje: 'La contraseña ingresada es incorrecta. Verifique e intente nuevamente.'
+        error: 'Credenciales inválidas',
+        mensaje: 'Usuario o contraseña incorrectos. Verifique e intente nuevamente.'
       });
     }
 
@@ -77,9 +76,10 @@ async function login(req, res) {
     );
 
     // Configurar cookie HttpOnly
+    const isHttps = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL) || req.secure || req.headers['x-forwarded-proto'] === 'https';
     res.cookie('token', token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: isHttps,
       sameSite: 'lax',
       maxAge: 8 * 60 * 60 * 1000
     });
@@ -199,6 +199,9 @@ async function actualizarPerfil(req, res) {
     const userId = req.user.id;
 
     if (foto_perfil !== undefined) {
+      if (!validarFotoPerfil(foto_perfil)) {
+        return res.status(400).json({ error: 'Formato de foto de perfil inválido (solo PNG, JPG o WEBP hasta 2MB).' });
+      }
       await db.run(
         'UPDATE usuarios SET foto_perfil = ?, actualizado_en = CURRENT_TIMESTAMP WHERE id = ?',
         [foto_perfil || null, userId]
@@ -329,6 +332,10 @@ async function crearUsuario(req, res) {
       return res.status(400).json({ error: `El nombre de usuario '${cleanUsername}' ya está en uso.` });
     }
 
+    if (!validarFotoPerfil(foto_perfil)) {
+      return res.status(400).json({ error: 'Formato de foto de perfil inválido (solo PNG, JPG o WEBP hasta 2MB).' });
+    }
+
     const hash = await bcrypt.hash(password, 10);
     const result = await db.run(
       `INSERT INTO usuarios (username, password, nombre, rol, cargo, foto_perfil)
@@ -428,6 +435,10 @@ async function actualizarUsuario(req, res) {
       if (existeOtro) {
         return res.status(400).json({ error: `El nombre de usuario '${username.trim()}' ya está en uso.` });
       }
+    }
+
+    if (foto_perfil !== undefined && !validarFotoPerfil(foto_perfil)) {
+      return res.status(400).json({ error: 'Formato de foto de perfil inválido (solo PNG, JPG o WEBP hasta 2MB).' });
     }
 
     const nuevoUsername = username ? username.trim().toLowerCase() : targetUser.username;

@@ -21,7 +21,15 @@
 const jwt = require('jsonwebtoken');
 require('dotenv').config();
 
-const JWT_SECRET = process.env.JWT_SECRET || 'clave_secreta_super_segura_bienes_nacionales_2024';
+const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
+if (!process.env.JWT_SECRET) {
+  if (isProd) {
+    throw new Error('[SECURITY] FATAL: JWT_SECRET debe estar configurado en variables de entorno en producción.');
+  }
+  console.warn('[SECURITY] Aviso: JWT_SECRET no definido en .env; usando clave temporal solo para desarrollo local.');
+}
+
+const JWT_SECRET = process.env.JWT_SECRET || require('crypto').randomBytes(32).toString('hex');
 
 /**
  * Middleware para verificar si la petición cuenta con sesión activa y válida
