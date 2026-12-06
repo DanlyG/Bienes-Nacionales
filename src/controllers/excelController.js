@@ -951,11 +951,9 @@ async function construirLibroFormatoCaracas(filas, tipoBien, opcionesExtra = {})
   let metadata = { ...METADATA_CARACAS_DEFECTO };   // metadatos institucionales por defecto
 
   try {
-    // Buscar la plantilla activa más reciente del tipo solicitado (si es TODOS, usa la plantilla principal OPERATIVO)
-    const tipoPlantilla = tipoBien === 'INOPERATIVO' ? 'INOPERATIVO' : 'OPERATIVO';
+    // Plantilla institucional única (usa la plantilla principal OPERATIVO para cualquiera de los 3 casos)
     const plantilla = await db.get(
-      'SELECT encabezados_json, metadata_json FROM plantillas_institucionales WHERE activo = 1 AND tipo = ? ORDER BY id DESC LIMIT 1',
-      [tipoPlantilla]
+      "SELECT encabezados_json, metadata_json FROM plantillas_institucionales WHERE activo = 1 AND tipo = 'OPERATIVO' ORDER BY id DESC LIMIT 1"
     );
     if (plantilla) {
       if (plantilla.encabezados_json) encabezados = JSON.parse(plantilla.encabezados_json);

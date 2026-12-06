@@ -1826,22 +1826,12 @@
       <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
         <div>
           <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
-            <i class="fa-solid fa-file-contract text-orange-600"></i> Plantillas Institucionales (Caracas)
+            <i class="fa-solid fa-file-contract text-orange-600"></i> Plantilla Institucional (Caracas)
           </h3>
-          <p class="text-xs text-slate-500">Estructura oficial de 12 columnas para exportación de bienes</p>
+          <p class="text-xs text-slate-500">Estructura oficial única de 12 columnas para todas las exportaciones</p>
         </div>
         <button onclick="cerrarModalPlantillaInstitucional()" class="text-slate-400 hover:text-slate-600">
           <i class="fa-solid fa-xmark text-lg"></i>
-        </button>
-      </div>
-
-      <!-- Selector de Pestañas: Operativos / Inoperativos -->
-      <div class="flex border-b border-slate-200 mb-4">
-        <button id="tab-plantilla-operativos" onclick="cambiarTabPlantilla('OPERATIVO')" class="flex-1 py-2 text-xs font-bold border-b-2 border-emerald-600 text-emerald-700 transition flex items-center justify-center gap-1.5">
-          <i class="fa-solid fa-circle-check text-emerald-500"></i> Bienes Operativos
-        </button>
-        <button id="tab-plantilla-inoperativos" onclick="cambiarTabPlantilla('INOPERATIVO')" class="flex-1 py-2 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition flex items-center justify-center gap-1.5">
-          <i class="fa-solid fa-triangle-exclamation text-amber-500"></i> Bienes Inoperativos
         </button>
       </div>
 
@@ -1962,22 +1952,19 @@
               <i class="fa-solid fa-file-contract"></i>
             </div>
             <div class="flex-1">
-              <h4 class="text-xs font-bold text-slate-900">Plantillas Oficiales</h4>
+              <h4 class="text-xs font-bold text-slate-900">Plantilla Oficial</h4>
               <p class="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
-                Gestione e importe las plantillas maestras para <strong>Bienes Operativos</strong> y <strong>Bienes No Operativos</strong>. Las exportaciones respetan fielmente la estructura por <code>UNIDAD DE TRABAJO</code> y totales <code>VAN</code>.
+                Gestione e importe la <strong>Plantilla Institucional Única</strong> (Formato Caracas). Se aplica por igual al exportar Todos, Operativos o Inoperativos.
               </p>
               <div class="mt-3 flex flex-wrap gap-2">
                 <button onclick="cerrarModalConfiguracion(); abrirModalSubirPlantillaDirecta('OPERATIVO');" class="py-2 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs rounded-xl transition flex items-center gap-1.5 shadow-xs">
-                  <i class="fa-solid fa-file-circle-check text-emerald-600"></i> Plantilla Operativos
-                </button>
-                <button onclick="cerrarModalConfiguracion(); abrirModalSubirPlantillaDirecta('INOPERATIVO');" class="py-2 px-3 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 font-bold text-xs rounded-xl transition flex items-center gap-1.5 shadow-xs">
-                  <i class="fa-solid fa-file-circle-exclamation text-amber-600"></i> Plantilla Inoperativos
+                  <i class="fa-solid fa-file-circle-check text-emerald-600"></i> Importar Plantilla (.xlsx)
                 </button>
                 <button onclick="cerrarModalConfiguracion(); abrirModalMaestroPlantillas();" class="py-2 px-3 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 font-bold text-xs rounded-xl transition flex items-center gap-1.5 shadow-xs">
                   <i class="fa-solid fa-pen-to-square text-purple-600"></i> Maestro de Plantilla (Caracas)
                 </button>
                 <button onclick="cerrarModalConfiguracion(); abrirModalPlantillaInstitucional();" class="py-2 px-3 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-bold text-xs rounded-xl transition flex items-center gap-1.5 shadow-xs">
-                  <i class="fa-solid fa-sliders text-orange-600"></i> Ver Activas
+                  <i class="fa-solid fa-sliders text-orange-600"></i> Ver Activa
                 </button>
               </div>
 
@@ -2601,22 +2588,12 @@
             <i class="fa-solid fa-file-contract"></i>
           </div>
           <div>
-            <h3 class="text-base font-bold text-slate-900">Maestro de Plantillas Institucionales (Caracas)</h3>
-            <p class="text-[11px] text-slate-500">Membrete oficial, logotipos bilaterales y orden de áreas de exportación</p>
+            <h3 class="text-base font-bold text-slate-900">Maestro de Plantilla Institucional (Caracas)</h3>
+            <p class="text-[11px] text-slate-500">Membrete oficial, logotipos bilaterales y orden de áreas para todas las exportaciones</p>
           </div>
         </div>
         <button onclick="cerrarModalMaestroPlantillas()" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition" title="Cerrar">
           <i class="fa-solid fa-xmark text-lg"></i>
-        </button>
-      </div>
-
-      <!-- Selector de Tipo de Plantilla (Operativos / Inoperativos) -->
-      <div class="flex gap-2 p-1 bg-slate-100 rounded-2xl mb-4 shrink-0">
-        <button type="button" id="tab-maestro-operativos" onclick="cambiarTipoMaestroPlantilla('OPERATIVO')" class="flex-1 py-2 text-xs font-bold rounded-xl transition bg-white text-orange-600 shadow-xs">
-          <i class="fa-solid fa-file-circle-check text-emerald-600"></i> Bienes Operativos
-        </button>
-        <button type="button" id="tab-maestro-inoperativos" onclick="cambiarTipoMaestroPlantilla('INOPERATIVO')" class="flex-1 py-2 text-xs font-bold rounded-xl transition text-slate-600 hover:text-slate-900">
-          <i class="fa-solid fa-file-circle-exclamation text-amber-600"></i> Bienes Inoperativos
         </button>
       </div>
 

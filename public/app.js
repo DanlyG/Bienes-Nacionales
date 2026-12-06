@@ -3716,23 +3716,16 @@ function cerrarModalPlantillaInstitucional() {
 }
 
 function cambiarTabPlantilla(tipo) {
-  tabPlantillaInstitucionalActiva = tipo;
+  tabPlantillaInstitucionalActiva = 'OPERATIVO';
   const tabOper = document.getElementById('tab-plantilla-operativos');
   const tabInop = document.getElementById('tab-plantilla-inoperativos');
   const labelSubir = document.getElementById('label-subir-plantilla-tab');
   const btnSubmit = document.getElementById('btn-submit-plantilla-tab');
 
-  if (tipo === 'OPERATIVO') {
-    tabOper.className = 'flex-1 py-2 text-xs font-bold border-b-2 border-emerald-600 text-emerald-700 transition flex items-center justify-center gap-1.5';
-    tabInop.className = 'flex-1 py-2 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition flex items-center justify-center gap-1.5';
-    if (labelSubir) labelSubir.textContent = 'Subir nueva plantilla oficial de Operativos (.xls / .xlsx):';
-    if (btnSubmit) btnSubmit.className = 'w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-1.5';
-  } else {
-    tabOper.className = 'flex-1 py-2 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition flex items-center justify-center gap-1.5';
-    tabInop.className = 'flex-1 py-2 text-xs font-bold border-b-2 border-amber-500 text-amber-700 transition flex items-center justify-center gap-1.5';
-    if (labelSubir) labelSubir.textContent = 'Subir nueva plantilla oficial de Inoperativos (.xls / .xlsx):';
-    if (btnSubmit) btnSubmit.className = 'w-full py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-1.5';
-  }
+  if (tabOper) tabOper.className = 'flex-1 py-2 text-xs font-bold border-b-2 border-emerald-600 text-emerald-700 transition flex items-center justify-center gap-1.5';
+  if (tabInop) tabInop.className = 'flex-1 py-2 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition flex items-center justify-center gap-1.5';
+  if (labelSubir) labelSubir.textContent = 'Subir nueva plantilla oficial única (.xls / .xlsx):';
+  if (btnSubmit) btnSubmit.className = 'w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-1.5';
 
   renderPlantillaTabDetalle();
 }
@@ -3913,19 +3906,8 @@ function cerrarModalMaestroPlantillas() {
  * Cambia la pestaña entre Operativos e Inoperativos
  */
 async function cambiarTipoMaestroPlantilla(tipo) {
-  maestroTipoActivo = tipo;
-  const tabOp = document.getElementById('tab-maestro-operativos');
-  const tabIn = document.getElementById('tab-maestro-inoperativos');
-
-  if (tipo === 'OPERATIVO') {
-    if (tabOp) tabOp.className = 'flex-1 py-2 text-xs font-bold rounded-xl transition bg-white text-orange-600 shadow-xs';
-    if (tabIn) tabIn.className = 'flex-1 py-2 text-xs font-bold rounded-xl transition text-slate-600 hover:text-slate-900';
-  } else {
-    if (tabIn) tabIn.className = 'flex-1 py-2 text-xs font-bold rounded-xl transition bg-white text-orange-600 shadow-xs';
-    if (tabOp) tabOp.className = 'flex-1 py-2 text-xs font-bold rounded-xl transition text-slate-600 hover:text-slate-900';
-  }
-
-  await cargarDatosMaestroPlantilla(tipo);
+  maestroTipoActivo = 'OPERATIVO';
+  await cargarDatosMaestroPlantilla('OPERATIVO');
 }
 
 /**
