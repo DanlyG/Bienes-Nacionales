@@ -1721,10 +1721,13 @@ function activarEdicionFila(id) {
     </td>
   `;
 
+  const selCat = document.getElementById('inline-cat-' + id);
   const selSub = document.getElementById('inline-subcat-' + id);
   if (selSub) {
     estructurarOpcionesSubclasificacion(catGeneralVal, selSub, b.clasificacion_sudebip);
   }
+  if (selCat) inicializarSelectConBuscador(selCat, { placeholder: '-- Cat. General --' });
+  if (selSub) inicializarSelectConBuscador(selSub, { placeholder: '-- Subclasificación --' });
 }
 
 function manejarCambioCatInline(id, catCodigo) {
@@ -1961,6 +1964,241 @@ async function cargarListaBienes() {
   }
 }
 
+let _dropdownBuscadorActivo = null;
+
+function normalizarTextoBuscadorSelect(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function cerrarDropdownBuscadorActivo() {
+  if (_dropdownBuscadorActivo) {
+    _dropdownBuscadorActivo.cleanup();
+    _dropdownBuscadorActivo = null;
+  }
+}
+
+function sincronizarBuscadorSelect(selectEl) {
+  if (!selectEl || !selectEl._buscadorBtn) return;
+  const btn = selectEl._buscadorBtn;
+  const labelEl = btn.querySelector('[data-buscador-label]');
+  const selectedOpt = selectEl.options[selectEl.selectedIndex];
+  const texto = selectedOpt ? selectedOpt.textContent : (selectEl.dataset.buscadorPlaceholder || '-- Seleccione --');
+  if (labelEl) {
+    labelEl.textContent = texto;
+    labelEl.title = texto;
+  }
+  btn.disabled = !!selectEl.disabled;
+  if (selectEl.disabled) {
+    btn.classList.add('opacity-60', 'cursor-not-allowed');
+  } else {
+    btn.classList.remove('opacity-60', 'cursor-not-allowed');
+  }
+}
+
+/**
+ * Convierte cualquier <select> en un selector desplegable con barra buscadora integrada,
+ * manteniendo sincronizado el <select> original (valor, disabled, eventos change).
+ */
+function inicializarSelectConBuscador(selectEl, opciones = {}) {
+  if (!selectEl) return;
+  if (opciones.placeholder) {
+    selectEl.dataset.buscadorPlaceholder = opciones.placeholder;
+  }
+  if (selectEl.dataset.buscadorInit === '1') {
+    sincronizarBuscadorSelect(selectEl);
+    return;
+  }
+  selectEl.dataset.buscadorInit = '1';
+
+  // Ocultar visualmente sin usar display:none para no romper validación HTML5 'required'
+  selectEl.style.position = 'absolute';
+  selectEl.style.width = '1px';
+  selectEl.style.height = '1px';
+  selectEl.style.opacity = '0';
+  selectEl.style.pointerEvents = 'none';
+  selectEl.tabIndex = -1;
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  const baseClasses = (selectEl.className || '')
+    .replace(/\bhidden\b/g, '')
+    .trim();
+  btn.className = `${baseClasses} flex items-center justify-between gap-1.5 text-left cursor-pointer`;
+  btn.innerHTML = `
+    <span data-buscador-label class="truncate flex-1 min-w-0"></span>
+    <i class="fa-solid fa-chevron-down text-[9px] text-slate-400 shrink-0"></i>
+  `;
+
+  selectEl.parentNode.insertBefore(btn, selectEl.nextSibling);
+  selectEl._buscadorBtn = btn;
+
+  const observer = new MutationObserver(() => sincronizarBuscadorSelect(selectEl));
+  observer.observe(selectEl, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['disabled']
+  });
+
+  sincronizarBuscadorSelect(selectEl);
+
+  btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (selectEl.disabled) return;
+
+    if (_dropdownBuscadorActivo && _dropdownBuscadorActivo.selectEl === selectEl) {
+      cerrarDropdownBuscadorActivo();
+      return;
+    }
+
+    cerrarDropdownBuscadorActivo();
+
+    const rect = btn.getBoundingClientRect();
+    const panelWidth = Math.min(Math.max(rect.width, 320), Math.min(460, window.innerWidth - 16));
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - panelWidth - 8));
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const openUp = spaceBelow < 260 && rect.top > spaceBelow;
+
+    const panel = document.createElement('div');
+    panel.className = 'fixed z-[9999] bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden flex flex-col';
+    panel.style.width = `${panelWidth}px`;
+    panel.style.left = `${left}px`;
+    if (openUp) {
+      panel.style.bottom = `${window.innerHeight - rect.top + 4}px`;
+    } else {
+      panel.style.top = `${rect.bottom + 4}px`;
+    }
+
+    panel.innerHTML = `
+      <div class="p-2 border-b border-slate-100 bg-slate-50 flex items-center gap-2">
+        <i class="fa-solid fa-magnifying-glass text-xs text-slate-400"></i>
+        <input type="text" data-buscador-input placeholder="Buscar código o nombre..."
+          class="w-full text-xs bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-orange-500 text-slate-800">
+      </div>
+      <div data-buscador-lista class="max-h-64 overflow-y-auto divide-y divide-slate-50 py-1 text-xs"></div>
+    `;
+
+    document.body.appendChild(panel);
+
+    const searchInput = panel.querySelector('[data-buscador-input]');
+    const listaEl = panel.querySelector('[data-buscador-lista]');
+
+    const grupos = [];
+    Array.from(selectEl.children).forEach(child => {
+      if (child.tagName === 'OPTGROUP') {
+        const items = Array.from(child.children)
+          .filter(o => o.tagName === 'OPTION')
+          .map(o => ({ value: o.value, text: o.textContent, norm: normalizarTextoBuscadorSelect(o.textContent) }));
+        grupos.push({ label: child.label, items });
+      } else if (child.tagName === 'OPTION') {
+        grupos.push({
+          label: null,
+          items: [{ value: child.value, text: child.textContent, norm: normalizarTextoBuscadorSelect(child.textContent) }]
+        });
+      }
+    });
+
+    const seleccionarValor = (val) => {
+      selectEl.value = val;
+      sincronizarBuscadorSelect(selectEl);
+      cerrarDropdownBuscadorActivo();
+      selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    const renderLista = (filtroRaw) => {
+      const q = normalizarTextoBuscadorSelect(filtroRaw);
+      const terminos = q ? q.split(/\s+/).filter(Boolean) : [];
+      listaEl.innerHTML = '';
+      let totalVisibles = 0;
+
+      grupos.forEach(g => {
+        const matches = g.items.filter(item => {
+          if (terminos.length === 0) return true;
+          return terminos.every(t => item.norm.includes(t));
+        });
+        if (matches.length === 0) return;
+
+        if (g.label) {
+          const hdr = document.createElement('div');
+          hdr.className = 'px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-400 bg-slate-50/80 sticky top-0';
+          hdr.textContent = g.label;
+          listaEl.appendChild(hdr);
+        }
+
+        matches.forEach(item => {
+          totalVisibles++;
+          const isSelected = selectEl.value === item.value;
+          const optBtn = document.createElement('button');
+          optBtn.type = 'button';
+          optBtn.dataset.buscadorOption = item.value;
+          optBtn.className = `w-full text-left px-3 py-1.5 transition flex items-center justify-between gap-2 ${
+            isSelected
+              ? 'bg-orange-50 text-orange-700 font-bold'
+              : 'text-slate-700 hover:bg-slate-100'
+          }`;
+          optBtn.innerHTML = `<span class="leading-snug">${escapeHtml(item.text)}</span>${isSelected ? '<i class="fa-solid fa-check text-[10px] text-orange-600 shrink-0"></i>' : ''}`;
+          optBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            seleccionarValor(item.value);
+          });
+          listaEl.appendChild(optBtn);
+        });
+      });
+
+      if (totalVisibles === 0) {
+        listaEl.innerHTML = '<div class="px-3 py-4 text-center text-xs text-slate-400">Sin coincidencias</div>';
+      }
+    };
+
+    renderLista('');
+    setTimeout(() => searchInput.focus(), 10);
+
+    searchInput.addEventListener('input', () => renderLista(searchInput.value));
+    searchInput.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        cerrarDropdownBuscadorActivo();
+        btn.focus();
+      } else if (ev.key === 'Enter') {
+        ev.preventDefault();
+        const primera = listaEl.querySelector('[data-buscador-option]');
+        if (primera) {
+          seleccionarValor(primera.dataset.buscadorOption);
+        }
+      }
+    });
+
+    const onOutsideClick = (ev) => {
+      if (!panel.contains(ev.target) && !btn.contains(ev.target)) {
+        cerrarDropdownBuscadorActivo();
+      }
+    };
+    const onResizeOrScroll = (ev) => {
+      if (ev && ev.target && panel.contains(ev.target)) return;
+      cerrarDropdownBuscadorActivo();
+    };
+
+    document.addEventListener('mousedown', onOutsideClick, true);
+    window.addEventListener('resize', onResizeOrScroll);
+    window.addEventListener('scroll', onResizeOrScroll, true);
+
+    _dropdownBuscadorActivo = {
+      selectEl,
+      cleanup: () => {
+        document.removeEventListener('mousedown', onOutsideClick, true);
+        window.removeEventListener('resize', onResizeOrScroll);
+        window.removeEventListener('scroll', onResizeOrScroll, true);
+        if (panel.parentNode) panel.parentNode.removeChild(panel);
+      }
+    };
+  });
+}
+
 async function cargarCatalogoClasificacion() {
   try {
     const res = await apiFetch('/api/catalogo/sudebip');
@@ -2002,6 +2240,12 @@ async function cargarCatalogoClasificacion() {
         selCatEdit.appendChild(opt);
       });
     }
+
+    // Inicializar selectores de categoría/subcategoría con barra buscadora integrada
+    inicializarSelectConBuscador(selCatNuevo, { placeholder: '-- Categoría General --' });
+    inicializarSelectConBuscador(selSubNuevo, { placeholder: '-- Seleccione categoría primero --' });
+    inicializarSelectConBuscador(selCatEdit, { placeholder: '-- Categoría General --' });
+    inicializarSelectConBuscador(document.getElementById('edit-sudebip'), { placeholder: '-- Subclasificación --' });
 
     // Cargar responsables en el datalist compartido
     cargarResponsablesEnDatalist();
@@ -2100,6 +2344,7 @@ function estructurarOpcionesSubclasificacion(catCodigo, selSub, valorPreseleccio
   if (valorPreseleccionado) {
     selSub.value = valorPreseleccionado;
   }
+  sincronizarBuscadorSelect(selSub);
 }
 
 /** Actualiza subcategorías del formulario Nuevo Bien al cambiar categoría general */
@@ -2127,6 +2372,7 @@ function precargarClasificacionEdit(codigoSubcategoria) {
   const selCat = document.getElementById('edit-categoria-general');
   if (selCat && catGeneral) {
     selCat.value = catGeneral.codigo;
+    sincronizarBuscadorSelect(selCat);
   }
   const selSub = document.getElementById('edit-sudebip');
   if (selSub && catGeneral) {
