@@ -184,6 +184,8 @@ router.get('/auditoria/sesiones', verificarAutenticacion, autorizarRoles('root')
 // ==============================================================================
 router.get('/catalogo/sudebip', verificarAutenticacion, sudebipController.listarCatalogo);
 router.get('/catalogo/resumen', verificarAutenticacion, autorizarRoles('administrador', 'root'), sudebipController.obtenerResumenCatalogo);
+router.post('/catalogo/previsualizar-pdf', verificarAutenticacion, autorizarRoles('administrador', 'root'), uploadSeguro('archivo'), sudebipController.previsualizarCatalogoPdf);
+router.post('/catalogo/confirmar-pdf', verificarAutenticacion, autorizarRoles('administrador', 'root'), sudebipController.confirmarImportacionCatalogo);
 router.post('/catalogo/importar-pdf', verificarAutenticacion, autorizarRoles('administrador', 'root'), uploadSeguro('archivo'), sudebipController.importarCatalogoPdf);
 router.post('/catalogo/manual', verificarAutenticacion, autorizarRoles('administrador', 'root'), sudebipController.agregarManualCatalogo);
 

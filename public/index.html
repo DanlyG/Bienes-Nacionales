@@ -2093,17 +2093,17 @@
     </div>
   </div>
 
-  <!-- MODAL: IMPORTAR CATÁLOGO DE BIENES DESDE PDF -->
-  <div id="modal-catalogo-pdf" class="fixed inset-0 z-[75] hidden modal-backdrop flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 my-auto">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+  <!-- MODAL: IMPORTAR CATÁLOGO DE BIENES DESDE PDF (CON VISTA PREVIA EDITABLE) -->
+  <div id="modal-catalogo-pdf" class="fixed inset-0 z-[75] hidden modal-backdrop flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div id="modal-catalogo-pdf-card" class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-100 my-auto max-h-[92vh] flex flex-col transition-all">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4 shrink-0">
         <div class="flex items-center gap-2.5">
           <div class="w-9 h-9 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center text-base">
             <i class="fa-solid fa-file-pdf"></i>
           </div>
           <div>
             <h3 class="text-base font-bold text-slate-900">Importar Catálogo desde PDF</h3>
-            <p class="text-[11px] text-slate-500">Extrae códigos y jerarquía de categorías automáticamente</p>
+            <p class="text-[11px] text-slate-500">Analiza por coordenadas, limpia encabezados y permite validar antes de guardar</p>
           </div>
         </div>
         <button onclick="cerrarModalCatalogoPdf()" class="text-slate-400 hover:text-slate-600">
@@ -2111,41 +2111,116 @@
         </button>
       </div>
 
-      <form id="form-catalogo-pdf" onsubmit="ejecutarImportacionCatalogoPdf(event)" class="space-y-4">
+      <!-- PASO 1: SUBIR Y ANALIZAR PDF -->
+      <form id="form-catalogo-pdf" onsubmit="previsualizarCatalogoPdf(event)" class="space-y-4">
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">Archivo PDF del catálogo *</label>
           <input type="file" id="input-archivo-catalogo-pdf" accept=".pdf,application/pdf" required class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
         </div>
 
-        <div class="space-y-2">
-          <label class="block text-xs font-bold text-slate-700">Modo de importación:</label>
-          <label class="flex items-start gap-2.5 p-3 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-blue-50/50 cursor-pointer transition">
-            <input type="radio" name="modo-catalogo-pdf" value="actualizar" checked class="mt-0.5 accent-blue-600">
-            <div class="text-xs">
-              <p class="font-bold text-slate-800">Actualizar catálogo existente</p>
-              <p class="text-[11px] text-slate-500">Añade códigos nuevos, actualiza descripciones cambiadas y conserva los registros actuales (incluyendo los manuales).</p>
-            </div>
-          </label>
-          <label class="flex items-start gap-2.5 p-3 rounded-2xl border border-red-200 bg-red-50/40 hover:bg-red-50/70 cursor-pointer transition">
-            <input type="radio" name="modo-catalogo-pdf" value="reemplazar" class="mt-0.5 accent-red-600">
-            <div class="text-xs">
-              <p class="font-bold text-red-800">Reemplazar catálogo actual</p>
-              <p class="text-[11px] text-red-600">Elimina todo el catálogo guardado actualmente y lo sustituye únicamente por el contenido del PDF.</p>
-            </div>
-          </label>
-        </div>
+        <div id="error-catalogo-pdf" class="hidden p-3 rounded-2xl border border-red-200 bg-red-50 text-red-700 text-xs"></div>
 
-        <div id="resultado-catalogo-pdf" class="hidden p-3 rounded-2xl border text-xs"></div>
-
-        <div class="flex gap-2 pt-2">
+        <div class="flex gap-2 pt-1">
           <button type="button" onclick="cerrarModalCatalogoPdf()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
-            Cerrar
+            Cancelar
           </button>
-          <button type="submit" id="btn-submit-catalogo-pdf" class="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-md transition flex items-center justify-center gap-1.5">
-            <i class="fa-solid fa-cloud-arrow-up"></i> Procesar PDF
+          <button type="submit" id="btn-previsualizar-catalogo-pdf" class="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-md transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-magnifying-glass"></i> Analizar PDF
           </button>
         </div>
       </form>
+
+      <!-- PASO 2: VISTA PREVIA EDITABLE Y DIAGNÓSTICO -->
+      <div id="paso2-catalogo-pdf" class="hidden flex-1 flex flex-col min-h-0 space-y-3 overflow-hidden">
+        <!-- Diagnóstico de lectura -->
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2 shrink-0">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 font-bold text-slate-700">
+                Páginas: <span id="diag-pdf-paginas">0</span>
+              </span>
+              <span class="px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200 font-bold text-emerald-700">
+                Registros: <span id="diag-pdf-registros">0</span>
+              </span>
+              <span class="px-2 py-0.5 rounded-lg bg-slate-100 border border-slate-200 font-semibold text-slate-600">
+                Descartadas: <span id="diag-pdf-descartadas">0</span>
+              </span>
+              <span id="diag-pdf-badge-adv" class="hidden px-2 py-0.5 rounded-lg bg-amber-100 border border-amber-300 font-bold text-amber-800">
+                Advertencias: <span id="diag-pdf-advertencias">0</span>
+              </span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="toggleLogDescartadasPdf()" class="text-[11px] font-bold text-blue-600 hover:underline">
+                Ver líneas descartadas
+              </button>
+              <button type="button" onclick="volverPaso1CatalogoPdf()" class="text-[11px] font-bold text-slate-500 hover:text-slate-800">
+                Cambiar PDF
+              </button>
+            </div>
+          </div>
+
+          <div id="panel-log-descartadas-pdf" class="hidden bg-white border border-slate-200 rounded-xl p-2 max-h-24 overflow-y-auto text-[10px] font-mono text-slate-500 space-y-0.5"></div>
+        </div>
+
+        <!-- Filtro de tabla de vista previa -->
+        <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div class="relative flex-1 min-w-[180px]">
+            <input type="text" id="filtro-preview-pdf" oninput="renderTablaPreviewCatalogoPdf()" placeholder="Filtrar por código o descripción..." class="w-full pl-7 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-500">
+            <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-2 text-slate-400 text-[10px]"></i>
+          </div>
+          <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
+            <input type="checkbox" id="chk-solo-advertencias-pdf" onchange="renderTablaPreviewCatalogoPdf()" class="rounded accent-amber-600">
+            Solo advertencias
+          </label>
+        </div>
+
+        <!-- Tabla editable de registros extraídos -->
+        <div class="flex-1 min-h-0 overflow-y-auto border border-slate-200 rounded-2xl">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-100 text-[10px] uppercase font-bold text-slate-600 sticky top-0 z-10">
+              <tr>
+                <th class="py-2 px-2.5 w-10">#</th>
+                <th class="py-2 px-2.5 w-28">Nivel</th>
+                <th class="py-2 px-2.5">Jerarquía (General / Subcat.)</th>
+                <th class="py-2 px-2.5 w-32">Código</th>
+                <th class="py-2 px-2.5">Descripción</th>
+                <th class="py-2 px-2.5 w-28">Estado</th>
+                <th class="py-2 px-2.5 w-10 text-center"></th>
+              </tr>
+            </thead>
+            <tbody id="tbody-preview-catalogo-pdf" class="divide-y divide-slate-100 bg-white"></tbody>
+          </table>
+        </div>
+
+        <!-- Modo de importación -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 shrink-0">
+          <label class="flex items-start gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-blue-50/50 cursor-pointer transition">
+            <input type="radio" name="modo-catalogo-pdf" value="actualizar" checked class="mt-0.5 accent-blue-600">
+            <div class="text-[11px]">
+              <p class="font-bold text-slate-800">Actualizar catálogo existente</p>
+              <p class="text-slate-500">Añade nuevos, actualiza cambios y conserva existentes.</p>
+            </div>
+          </label>
+          <label class="flex items-start gap-2 p-2.5 rounded-xl border border-red-200 bg-red-50/40 hover:bg-red-50/70 cursor-pointer transition">
+            <input type="radio" name="modo-catalogo-pdf" value="reemplazar" class="mt-0.5 accent-red-600">
+            <div class="text-[11px]">
+              <p class="font-bold text-red-800">Reemplazar catálogo actual</p>
+              <p class="text-red-600">Borra el catálogo anterior y guarda solo esta lista.</p>
+            </div>
+          </label>
+        </div>
+
+        <div id="resultado-catalogo-pdf" class="hidden p-3 rounded-2xl border text-xs shrink-0"></div>
+
+        <div class="flex gap-2 shrink-0">
+          <button type="button" onclick="cerrarModalCatalogoPdf()" class="py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+            Cancelar
+          </button>
+          <button type="button" id="btn-confirmar-catalogo-pdf" onclick="confirmarImportacionCatalogoPdf()" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-md transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-check-double"></i> Confirmar importación
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 

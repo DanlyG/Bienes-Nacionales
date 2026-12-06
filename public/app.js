@@ -4362,15 +4362,27 @@ function filtrarVistaPreviaCatalogo() {
   }).join('') + (lista.length > 80 ? `<p class="text-[10px] text-slate-400 text-center pt-1">Mostrando 80 de ${lista.length} coincidencias. Use el buscador para filtrar.</p>` : '');
 }
 
+let previewCatalogoPdfData = {
+  archivo: '',
+  items: [],
+  diagnostico: null
+};
+
 function abrirModalCatalogoPdf() {
   const modal = document.getElementById('modal-catalogo-pdf');
   const form = document.getElementById('form-catalogo-pdf');
   const resBox = document.getElementById('resultado-catalogo-pdf');
+  const errBox = document.getElementById('error-catalogo-pdf');
   if (form) form.reset();
   if (resBox) {
     resBox.classList.add('hidden');
     resBox.innerHTML = '';
   }
+  if (errBox) {
+    errBox.classList.add('hidden');
+    errBox.innerHTML = '';
+  }
+  volverPaso1CatalogoPdf();
   if (modal) modal.classList.remove('hidden');
 }
 
@@ -4379,25 +4391,247 @@ function cerrarModalCatalogoPdf() {
   if (modal) modal.classList.add('hidden');
 }
 
-async function ejecutarImportacionCatalogoPdf(e) {
+function volverPaso1CatalogoPdf() {
+  const card = document.getElementById('modal-catalogo-pdf-card');
+  const form = document.getElementById('form-catalogo-pdf');
+  const paso2 = document.getElementById('paso2-catalogo-pdf');
+  if (card) {
+    card.classList.remove('max-w-5xl');
+    card.classList.add('max-w-md');
+  }
+  if (form) form.classList.remove('hidden');
+  if (paso2) paso2.classList.add('hidden');
+}
+
+function toggleLogDescartadasPdf() {
+  const panel = document.getElementById('panel-log-descartadas-pdf');
+  if (panel) panel.classList.toggle('hidden');
+}
+
+async function previsualizarCatalogoPdf(e) {
   e.preventDefault();
   const inputFile = document.getElementById('input-archivo-catalogo-pdf');
-  const modoRadio = document.querySelector('input[name="modo-catalogo-pdf"]:checked');
-  const btn = document.getElementById('btn-submit-catalogo-pdf');
-  const resBox = document.getElementById('resultado-catalogo-pdf');
+  const btn = document.getElementById('btn-previsualizar-catalogo-pdf');
+  const errBox = document.getElementById('error-catalogo-pdf');
 
   if (!inputFile || !inputFile.files || !inputFile.files[0]) {
-    mostrarError('Archivo requerido', 'Seleccione un archivo PDF para importar.');
+    mostrarError('Archivo requerido', 'Seleccione un archivo PDF para analizar.');
     return;
   }
 
-  const archivo = inputFile.files[0];
+  if (errBox) errBox.classList.add('hidden');
+  const formData = new FormData();
+  formData.append('archivo', inputFile.files[0]);
+
+  const textoOriginal = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Analizando PDF...';
+  }
+
+  try {
+    const res = await apiFetch('/api/catalogo/previsualizar-pdf', {
+      method: 'POST',
+      body: formData
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      if (errBox) {
+        errBox.innerHTML = `<strong>Error:</strong> ${escapeHtml(data.mensaje || data.error || 'No se pudo leer el PDF.')}`;
+        errBox.classList.remove('hidden');
+      }
+      return;
+    }
+
+    previewCatalogoPdfData = {
+      archivo: data.archivo || inputFile.files[0].name,
+      items: Array.isArray(data.items) ? data.items : [],
+      diagnostico: data.diagnostico || {}
+    };
+
+    mostrarPaso2PreviewCatalogoPdf();
+  } catch (err) {
+    console.error('[CATALOGO PDF PREVIEW]', err);
+    mostrarError('Error de conexión', 'No se pudo analizar el archivo PDF.');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = textoOriginal;
+    }
+  }
+}
+
+function mostrarPaso2PreviewCatalogoPdf() {
+  const card = document.getElementById('modal-catalogo-pdf-card');
+  const form = document.getElementById('form-catalogo-pdf');
+  const paso2 = document.getElementById('paso2-catalogo-pdf');
+  const resBox = document.getElementById('resultado-catalogo-pdf');
+
+  if (card) {
+    card.classList.remove('max-w-md');
+    card.classList.add('max-w-5xl');
+  }
+  if (form) form.classList.add('hidden');
+  if (paso2) paso2.classList.remove('hidden');
+  if (resBox) resBox.classList.add('hidden');
+
+  const d = previewCatalogoPdfData.diagnostico || {};
+  const elPag = document.getElementById('diag-pdf-paginas');
+  const elReg = document.getElementById('diag-pdf-registros');
+  const elDesc = document.getElementById('diag-pdf-descartadas');
+  const elLog = document.getElementById('panel-log-descartadas-pdf');
+
+  if (elPag) elPag.textContent = d.paginas_procesadas ?? 0;
+  if (elReg) elReg.textContent = previewCatalogoPdfData.items.length;
+  if (elDesc) elDesc.textContent = d.lineas_descartadas ?? 0;
+
+  if (elLog) {
+    const muestra = d.muestra_descartadas || [];
+    elLog.innerHTML = muestra.length > 0
+      ? muestra.map(line => `<div>• ${escapeHtml(line)}</div>`).join('')
+      : '<div class="italic text-slate-400">No se descartaron líneas de encabezado/pie.</div>';
+  }
+
+  revalidarPreviewCatalogoPdf();
+  renderTablaPreviewCatalogoPdf();
+}
+
+function revalidarPreviewCatalogoPdf() {
+  const conteo = new Map();
+  for (const item of previewCatalogoPdfData.items) {
+    const cod = String(item.codigo || '').trim();
+    conteo.set(cod, (conteo.get(cod) || 0) + 1);
+  }
+
+  let advTotal = 0;
+  for (const item of previewCatalogoPdfData.items) {
+    const cod = String(item.codigo || '').trim();
+    const desc = String(item.descripcion || '').trim();
+    if (!/^\d{4,5}-\d{4}$/.test(cod)) {
+      item.advertencia = 'Código inválido (use XXXXX-XXXX)';
+    } else if ((conteo.get(cod) || 0) > 1) {
+      item.advertencia = 'Código duplicado';
+    } else if (desc.length < 2) {
+      item.advertencia = 'Sin descripción';
+    } else {
+      item.advertencia = null;
+    }
+    if (item.advertencia) advTotal++;
+  }
+
+  const elReg = document.getElementById('diag-pdf-registros');
+  const elAdv = document.getElementById('diag-pdf-advertencias');
+  const badgeAdv = document.getElementById('diag-pdf-badge-adv');
+  if (elReg) elReg.textContent = previewCatalogoPdfData.items.length;
+  if (elAdv) elAdv.textContent = advTotal;
+  if (badgeAdv) {
+    if (advTotal > 0) badgeAdv.classList.remove('hidden');
+    else badgeAdv.classList.add('hidden');
+  }
+}
+
+function renderTablaPreviewCatalogoPdf() {
+  const tbody = document.getElementById('tbody-preview-catalogo-pdf');
+  if (!tbody) return;
+
+  const q = (document.getElementById('filtro-preview-pdf')?.value || '').trim().toLowerCase();
+  const soloAdv = Boolean(document.getElementById('chk-solo-advertencias-pdf')?.checked);
+
+  const filasHtml = [];
+  previewCatalogoPdfData.items.forEach((item, idx) => {
+    if (soloAdv && !item.advertencia) return;
+    if (q) {
+      const match =
+        String(item.codigo || '').toLowerCase().includes(q) ||
+        String(item.descripcion || '').toLowerCase().includes(q) ||
+        String(item.categoria_general_nombre || '').toLowerCase().includes(q) ||
+        String(item.subcategoria_nombre || '').toLowerCase().includes(q);
+      if (!match) return;
+    }
+
+    const nivelBadge = item.nivel === 'general'
+      ? '<span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-700 text-[10px] font-bold">General</span>'
+      : (String(item.codigo || '').endsWith('-0000')
+          ? '<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 text-[10px] font-bold">Subcategoría</span>'
+          : '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">Específica</span>');
+
+    const jerarquiaTexto = item.nivel === 'general'
+      ? '<span class="text-slate-400 italic">Nivel principal</span>'
+      : `<div class="text-[10px] leading-tight">
+           <div class="font-semibold text-slate-700 truncate max-w-[200px]" title="${escapeHtml(item.categoria_general_nombre || '')}">${escapeHtml(item.categoria_general_codigo || '')} ${escapeHtml(item.categoria_general_nombre || '')}</div>
+           ${item.subcategoria_nombre && item.subcategoria_codigo !== item.codigo
+             ? `<div class="text-slate-500 truncate max-w-[200px]" title="${escapeHtml(item.subcategoria_nombre)}">↳ ${escapeHtml(item.subcategoria_codigo || '')} ${escapeHtml(item.subcategoria_nombre)}</div>`
+             : ''}
+         </div>`;
+
+    const estadoHtml = item.advertencia
+      ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold block" title="${escapeHtml(item.advertencia)}"><i class="fa-solid fa-triangle-exclamation"></i> ${escapeHtml(item.advertencia)}</span>`
+      : '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold"><i class="fa-solid fa-check"></i> OK</span>';
+
+    filasHtml.push(`
+      <tr class="${item.advertencia ? 'bg-amber-50/40' : 'hover:bg-slate-50'}">
+        <td class="py-1.5 px-2.5 text-slate-400 font-mono text-[10px]">${idx + 1}</td>
+        <td class="py-1.5 px-2.5">${nivelBadge}</td>
+        <td class="py-1.5 px-2.5">${jerarquiaTexto}</td>
+        <td class="py-1.5 px-2.5">
+          <input type="text" value="${escapeHtml(item.codigo)}" onchange="editarCeldaPreviewPdf(${idx}, 'codigo', this.value)" class="w-28 px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg font-mono text-xs font-bold focus:ring-2 focus:ring-blue-500">
+        </td>
+        <td class="py-1.5 px-2.5">
+          <input type="text" value="${escapeHtml(item.descripcion)}" onchange="editarCeldaPreviewPdf(${idx}, 'descripcion', this.value)" class="w-full min-w-[200px] px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-blue-500">
+        </td>
+        <td class="py-1.5 px-2.5">${estadoHtml}</td>
+        <td class="py-1.5 px-2.5 text-center">
+          <button type="button" onclick="eliminarFilaPreviewPdf(${idx})" class="p-1 text-slate-400 hover:text-red-600 rounded transition" title="Quitar fila">
+            <i class="fa-solid fa-trash-can text-xs"></i>
+          </button>
+        </td>
+      </tr>
+    `);
+  });
+
+  tbody.innerHTML = filasHtml.length > 0
+    ? filasHtml.join('')
+    : '<tr><td colspan="7" class="py-6 text-center text-slate-400">No hay registros que coincidan con el filtro.</td></tr>';
+}
+
+function editarCeldaPreviewPdf(idx, campo, valor) {
+  if (!previewCatalogoPdfData.items[idx]) return;
+  previewCatalogoPdfData.items[idx][campo] = String(valor || '').trim();
+  revalidarPreviewCatalogoPdf();
+  renderTablaPreviewCatalogoPdf();
+}
+
+function eliminarFilaPreviewPdf(idx) {
+  previewCatalogoPdfData.items.splice(idx, 1);
+  revalidarPreviewCatalogoPdf();
+  renderTablaPreviewCatalogoPdf();
+}
+
+async function confirmarImportacionCatalogoPdf() {
+  if (!previewCatalogoPdfData.items || previewCatalogoPdfData.items.length === 0) {
+    mostrarError('Sin registros', 'No hay registros en la vista previa para guardar.');
+    return;
+  }
+
+  revalidarPreviewCatalogoPdf();
+  const conError = previewCatalogoPdfData.items.filter(i => Boolean(i.advertencia));
+  if (conError.length > 0) {
+    renderTablaPreviewCatalogoPdf();
+    mostrarError(
+      'Advertencias pendientes',
+      `Hay ${conError.length} fila(s) con códigos duplicados, inválidos o sin descripción. Corrígelas o elimínalas antes de confirmar.`
+    );
+    return;
+  }
+
+  const modoRadio = document.querySelector('input[name="modo-catalogo-pdf"]:checked');
   const modo = modoRadio ? modoRadio.value : 'actualizar';
 
   if (modo === 'reemplazar') {
     const confirmado = await mostrarConfirmacion(
       '¿Reemplazar todo el catálogo?',
-      'Se eliminará el catálogo actual de la base de datos (incluyendo ítems manuales) y se cargará únicamente el contenido de este PDF. ¿Deseas continuar?',
+      `Se eliminará el catálogo actual de la base de datos y se guardarán únicamente los ${previewCatalogoPdfData.items.length} registros de esta vista previa. ¿Deseas continuar?`,
       null,
       'Sí, reemplazar catálogo',
       true
@@ -4405,27 +4639,29 @@ async function ejecutarImportacionCatalogoPdf(e) {
     if (!confirmado) return;
   }
 
-  const formData = new FormData();
-  formData.append('archivo', archivo);
-  formData.append('modo', modo);
-
+  const btn = document.getElementById('btn-confirmar-catalogo-pdf');
+  const resBox = document.getElementById('resultado-catalogo-pdf');
   const textoOriginal = btn ? btn.innerHTML : '';
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Procesando PDF...';
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Guardando...';
   }
 
   try {
-    const res = await apiFetch('/api/catalogo/importar-pdf', {
+    const res = await apiFetch('/api/catalogo/confirmar-pdf', {
       method: 'POST',
-      body: formData
+      body: JSON.stringify({
+        archivo: previewCatalogoPdfData.archivo,
+        modo,
+        items: previewCatalogoPdfData.items.map(i => ({ codigo: i.codigo, descripcion: i.descripcion }))
+      })
     });
     const data = await res.json();
 
     if (!res.ok) {
       if (resBox) {
-        resBox.className = 'p-3 rounded-2xl border border-red-200 bg-red-50 text-red-700 text-xs';
-        resBox.innerHTML = `<strong>Error:</strong> ${escapeHtml(data.mensaje || data.error || 'No se pudo procesar el PDF.')}`;
+        resBox.className = 'p-3 rounded-2xl border border-red-200 bg-red-50 text-red-700 text-xs shrink-0';
+        resBox.innerHTML = `<strong>Error:</strong> ${escapeHtml(data.mensaje || data.error || 'No se pudo guardar.')}`;
         resBox.classList.remove('hidden');
       }
       return;
@@ -4433,20 +4669,20 @@ async function ejecutarImportacionCatalogoPdf(e) {
 
     const r = data.resumen || {};
     if (resBox) {
-      resBox.className = 'p-3 rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs space-y-1';
+      resBox.className = 'p-3 rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs space-y-1 shrink-0';
       resBox.innerHTML = `
         <p class="font-bold"><i class="fa-solid fa-circle-check mr-1"></i> ${escapeHtml(data.mensaje)}</p>
-        <p class="text-[11px]">Extraídos: <strong>${r.total_extraidos || 0}</strong> · Añadidos: <strong>${r.anadidos || 0}</strong> · Actualizados: <strong>${r.actualizados || 0}</strong> · Conservados: <strong>${r.conservados || 0}</strong></p>
+        <p class="text-[11px]">Procesados: <strong>${r.total_extraidos || 0}</strong> · Añadidos: <strong>${r.anadidos || 0}</strong> · Actualizados: <strong>${r.actualizados || 0}</strong> · Conservados: <strong>${r.conservados || 0}</strong></p>
       `;
       resBox.classList.remove('hidden');
     }
 
     await cargarCatalogoClasificacion();
     await cargarResumenCatalogoConfig();
-    mostrarNotificacionFlotante('Catálogo de bienes actualizado correctamente.', 'success');
+    mostrarNotificacionFlotante('Catálogo guardado correctamente en la base de datos.', 'success');
   } catch (err) {
-    console.error('[CATALOGO PDF]', err);
-    mostrarError('Error de conexión', 'No se pudo subir o procesar el PDF.');
+    console.error('[CATALOGO CONFIRMAR]', err);
+    mostrarError('Error de conexión', 'No se pudo guardar el catálogo.');
   } finally {
     if (btn) {
       btn.disabled = false;

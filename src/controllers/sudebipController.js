@@ -13,7 +13,7 @@
  */
 
 const { db } = require('../../database/db');
-const { parsearCatalogoPdf } = require('../services/catalogoPdfParser');
+const { parsearCatalogoPdf, asignarJerarquia } = require('../services/catalogoPdfParser');
 
 let tablaMetadataVerificada = false;
 
@@ -81,13 +81,212 @@ async function obtenerResumenCatalogo(req, res) {
 }
 
 /**
+ * POST /api/catalogo/previsualizar-pdf
+ * Extrae el catálogo del PDF por coordenadas y devuelve los registros + diagnóstico
+ * para que el usuario los valide/edite ANTES de guardar en la base de datos.
+ */
+async function previsualizarCatalogoPdf(req, res) {
+  try {
+    if (!req.file || !req.file.buffer) {
+      return res.status(400).json({
+        error: 'Archivo requerido',
+        mensaje: 'Debe seleccionar un archivo PDF válido.'
+      });
+    }
+
+    const nombreOriginal = req.file.originalname || 'catalogo.pdf';
+    if (!nombreOriginal.toLowerCase().endsWith('.pdf') && req.file.mimetype !== 'application/pdf') {
+      return res.status(400).json({
+        error: 'Formato inválido',
+        mensaje: 'Solo se permiten archivos en formato PDF (.pdf).'
+      });
+    }
+
+    const { items, diagnostico } = await parsearCatalogoPdf(req.file.buffer);
+
+    return res.json({
+      success: true,
+      archivo: nombreOriginal,
+      items,
+      diagnostico
+    });
+  } catch (error) {
+    console.error('[CATALOGO] Error al previsualizar PDF:', error);
+    return res.status(400).json({
+      error: 'Error al leer PDF',
+      mensaje: error.message || 'No se pudo extraer el catálogo del PDF.'
+    });
+  }
+}
+
+/**
+ * Aplica los registros validados (ya sea desde vista previa o importación directa)
+ * en modo 'reemplazar' o 'actualizar' dentro de una transacción atómica.
+ */
+async function aplicarRegistrosCatalogo(itemsRaw, modo, nombreOriginal, reqUser, reqIp) {
+  await asegurarTablaMetadata();
+
+  // Validar y deduplicar registros enviados desde la vista previa
+  const itemsLimpios = [];
+  const codigosVistos = new Set();
+
+  for (let i = 0; i < itemsRaw.length; i++) {
+    const row = itemsRaw[i] || {};
+    const codigo = String(row.codigo || '').replace(/[\u2012\u2013\u2014\u2015\u2212]/g, '-').replace(/\s+/g, '').trim();
+    const descripcion = String(row.descripcion || '').replace(/\s+/g, ' ').trim();
+
+    if (!/^\d{4,5}-\d{4}$/.test(codigo)) {
+      throw new Error(`Fila ${i + 1}: el código '${codigo || '(vacío)'}' no tiene formato válido XXXXX-XXXX.`);
+    }
+    if (descripcion.length < 2) {
+      throw new Error(`Fila ${i + 1} (${codigo}): la descripción está vacía o es muy corta.`);
+    }
+    if (codigosVistos.has(codigo)) {
+      throw new Error(`El código '${codigo}' está duplicado en la vista previa. Corríjalo o elimine el duplicado antes de confirmar.`);
+    }
+    codigosVistos.add(codigo);
+    itemsLimpios.push({ codigo, descripcion });
+  }
+
+  if (itemsLimpios.length === 0) {
+    throw new Error('No hay registros válidos para importar.');
+  }
+
+  const items = asignarJerarquia(itemsLimpios);
+
+  let anadidos = 0;
+  let actualizados = 0;
+  let conservados = 0;
+  let reemplazados = 0;
+
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    if (modo === 'reemplazar') {
+      const prevCountRes = await client.query('SELECT COUNT(*)::int AS total FROM catalogo_sudebip');
+      reemplazados = prevCountRes.rows[0]?.total || 0;
+
+      await client.query('DELETE FROM catalogo_sudebip');
+      for (const item of items) {
+        await client.query(
+          'INSERT INTO catalogo_sudebip (codigo, descripcion, nivel, codigo_padre) VALUES ($1, $2, $3, $4)',
+          [item.codigo, item.descripcion, item.nivel, item.codigo_padre]
+        );
+        anadidos++;
+      }
+    } else {
+      const existingRes = await client.query('SELECT codigo, descripcion, nivel, codigo_padre FROM catalogo_sudebip');
+      const existentesMap = new Map();
+      for (const r of existingRes.rows) {
+        existentesMap.set(r.codigo, r);
+      }
+
+      const tocados = new Set();
+      for (const item of items) {
+        const previo = existentesMap.get(item.codigo);
+        if (!previo) {
+          await client.query(
+            'INSERT INTO catalogo_sudebip (codigo, descripcion, nivel, codigo_padre) VALUES ($1, $2, $3, $4)',
+            [item.codigo, item.descripcion, item.nivel, item.codigo_padre]
+          );
+          anadidos++;
+        } else {
+          tocados.add(item.codigo);
+          const cambioDesc = previo.descripcion !== item.descripcion;
+          const cambioNivel = previo.nivel !== item.nivel;
+          const cambioPadre = (previo.codigo_padre || null) !== (item.codigo_padre || null);
+          if (cambioDesc || cambioNivel || cambioPadre) {
+            await client.query(
+              'UPDATE catalogo_sudebip SET descripcion = $1, nivel = $2, codigo_padre = $3 WHERE codigo = $4',
+              [item.descripcion, item.nivel, item.codigo_padre, item.codigo]
+            );
+            actualizados++;
+          }
+        }
+      }
+      conservados = existentesMap.size - tocados.size;
+    }
+
+    await client.query(
+      'INSERT INTO catalogo_metadata (nombre_archivo, modo_importacion, total_registros) VALUES ($1, $2, $3)',
+      [nombreOriginal, modo, items.length]
+    );
+
+    await client.query('COMMIT');
+  } catch (txErr) {
+    await client.query('ROLLBACK');
+    throw txErr;
+  } finally {
+    client.release();
+  }
+
+  try {
+    await db.run(
+      `INSERT INTO auditoria_sistema (tipo_evento, descripcion, usuario_id, usuario_nombre, usuario_rol, ip)
+       VALUES ('IMPORTACION_MASIVA', ?, ?, ?, ?, ?)`,
+      [
+        `Catálogo PDF [${nombreOriginal}] (${modo}): ${anadidos} añadidos, ${actualizados} actualizados, ${conservados} conservados`,
+        reqUser?.id || null,
+        reqUser?.nombre || 'Sistema',
+        reqUser?.rol || 'administrador',
+        reqIp || '127.0.0.1'
+      ]
+    );
+  } catch (auditErr) {
+    console.warn('[CATALOGO] Aviso al registrar auditoría:', auditErr.message);
+  }
+
+  return {
+    archivo: nombreOriginal,
+    total_extraidos: items.length,
+    anadidos,
+    actualizados,
+    conservados,
+    reemplazados
+  };
+}
+
+/**
+ * POST /api/catalogo/confirmar-pdf
+ * Guarda en BD los registros revisados/editados en la vista previa.
+ */
+async function confirmarImportacionCatalogo(req, res) {
+  try {
+    const { archivo, modo, items } = req.body || {};
+    const modoNorm = String(modo || 'actualizar').trim().toLowerCase();
+    if (modoNorm !== 'reemplazar' && modoNorm !== 'actualizar') {
+      return res.status(400).json({ error: 'Modo inválido', mensaje: 'El modo debe ser "reemplazar" o "actualizar".' });
+    }
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ error: 'Lista vacía', mensaje: 'No hay registros en la vista previa para importar.' });
+    }
+
+    const resumen = await aplicarRegistrosCatalogo(
+      items,
+      modoNorm,
+      archivo || 'catalogo.pdf',
+      req.user,
+      req.ip
+    );
+
+    const mensaje = modoNorm === 'reemplazar'
+      ? `Catálogo reemplazado exitosamente desde "${resumen.archivo}" (${resumen.anadidos} registros cargados).`
+      : `Catálogo actualizado desde "${resumen.archivo}": ${resumen.anadidos} añadidos, ${resumen.actualizados} actualizados y ${resumen.conservados} conservados.`;
+
+    return res.json({ success: true, modo: modoNorm, mensaje, resumen });
+  } catch (error) {
+    console.error('[CATALOGO] Error al confirmar importación:', error);
+    return res.status(400).json({ error: 'Validación fallida', mensaje: error.message });
+  }
+}
+
+/**
  * POST /api/catalogo/importar-pdf
- * Procesa un archivo PDF de catálogo y lo aplica en modo 'reemplazar' o 'actualizar'.
+ * Procesa un archivo PDF de catálogo y lo aplica directamente en modo 'reemplazar' o 'actualizar'.
  */
 async function importarCatalogoPdf(req, res) {
   try {
-    await asegurarTablaMetadata();
-
     if (!req.file || !req.file.buffer) {
       return res.status(400).json({
         error: 'Archivo requerido',
@@ -111,121 +310,19 @@ async function importarCatalogoPdf(req, res) {
       });
     }
 
-    // 1. Extraer y normalizar la jerarquía desde el PDF
-    const { items, totalPages } = await parsearCatalogoPdf(req.file.buffer);
-
-    let anadidos = 0;
-    let actualizados = 0;
-    let conservados = 0;
-    let reemplazados = 0;
-
-    // 2. Aplicar cambios dentro de una transacción atómica en PostgreSQL
-    const client = await db.pool.connect();
-    try {
-      await client.query('BEGIN');
-
-      if (modo === 'reemplazar') {
-        // MODO REEMPLAZAR: Limpia el catálogo previo e inserta únicamente el nuevo PDF
-        const prevCountRes = await client.query('SELECT COUNT(*)::int AS total FROM catalogo_sudebip');
-        reemplazados = prevCountRes.rows[0]?.total || 0;
-
-        await client.query('DELETE FROM catalogo_sudebip');
-
-        for (const item of items) {
-          await client.query(
-            'INSERT INTO catalogo_sudebip (codigo, descripcion, nivel, codigo_padre) VALUES ($1, $2, $3, $4)',
-            [item.codigo, item.descripcion, item.nivel, item.codigo_padre]
-          );
-          anadidos++;
-        }
-      } else {
-        // MODO ACTUALIZAR / FUSIONAR:
-        // - Añade códigos nuevos
-        // - Actualiza descripción/jerarquía de códigos existentes si cambiaron
-        // - Conserva registros existentes que no vengan en el PDF (incluyendo manuales)
-        const existingRes = await client.query('SELECT codigo, descripcion, nivel, codigo_padre FROM catalogo_sudebip');
-        const existentesMap = new Map();
-        for (const row of existingRes.rows) {
-          existentesMap.set(row.codigo, row);
-        }
-
-        const tocadosEnPdf = new Set();
-
-        for (const item of items) {
-          const previo = existentesMap.get(item.codigo);
-          if (!previo) {
-            await client.query(
-              'INSERT INTO catalogo_sudebip (codigo, descripcion, nivel, codigo_padre) VALUES ($1, $2, $3, $4)',
-              [item.codigo, item.descripcion, item.nivel, item.codigo_padre]
-            );
-            anadidos++;
-          } else {
-            tocadosEnPdf.add(item.codigo);
-            const cambioDesc = previo.descripcion !== item.descripcion;
-            const cambioNivel = previo.nivel !== item.nivel;
-            const cambioPadre = (previo.codigo_padre || null) !== (item.codigo_padre || null);
-
-            if (cambioDesc || cambioNivel || cambioPadre) {
-              await client.query(
-                'UPDATE catalogo_sudebip SET descripcion = $1, nivel = $2, codigo_padre = $3 WHERE codigo = $4',
-                [item.descripcion, item.nivel, item.codigo_padre, item.codigo]
-              );
-              actualizados++;
-            }
-          }
-        }
-
-        conservados = existentesMap.size - tocadosEnPdf.size;
-      }
-
-      // Guardar registro de última carga en catalogo_metadata
-      await client.query(
-        'INSERT INTO catalogo_metadata (nombre_archivo, modo_importacion, total_registros) VALUES ($1, $2, $3)',
-        [nombreOriginal, modo, items.length]
-      );
-
-      await client.query('COMMIT');
-    } catch (txErr) {
-      await client.query('ROLLBACK');
-      throw txErr;
-    } finally {
-      client.release();
-    }
-
-    // Registrar en auditoría del sistema
-    try {
-      await db.run(
-        `INSERT INTO auditoria_sistema (tipo_evento, descripcion, usuario_id, usuario_nombre, usuario_rol, ip)
-         VALUES ('IMPORTACION_MASIVA', ?, ?, ?, ?, ?)`,
-        [
-          `Catálogo PDF [${nombreOriginal}] (${modo}): ${anadidos} añadidos, ${actualizados} actualizados, ${conservados} conservados`,
-          req.user.id,
-          req.user.nombre,
-          req.user.rol,
-          req.ip || '127.0.0.1'
-        ]
-      );
-    } catch (auditErr) {
-      console.warn('[CATALOGO] Aviso al registrar auditoría:', auditErr.message);
-    }
+    const { items, diagnostico } = await parsearCatalogoPdf(req.file.buffer);
+    const resumen = await aplicarRegistrosCatalogo(items, modo, nombreOriginal, req.user, req.ip);
+    resumen.paginas_pdf = diagnostico.paginas_procesadas;
 
     const mensaje = modo === 'reemplazar'
-      ? `Catálogo reemplazado exitosamente desde "${nombreOriginal}" (${anadidos} registros cargados de ${totalPages} página(s)).`
-      : `Catálogo actualizado desde "${nombreOriginal}": ${anadidos} añadidos, ${actualizados} actualizados y ${conservados} conservados.`;
+      ? `Catálogo reemplazado exitosamente desde "${nombreOriginal}" (${resumen.anadidos} registros cargados de ${diagnostico.paginas_procesadas} página(s)).`
+      : `Catálogo actualizado desde "${nombreOriginal}": ${resumen.anadidos} añadidos, ${resumen.actualizados} actualizados y ${resumen.conservados} conservados.`;
 
     return res.json({
       success: true,
       modo,
       mensaje,
-      resumen: {
-        archivo: nombreOriginal,
-        paginas_pdf: totalPages,
-        total_extraidos: items.length,
-        anadidos,
-        actualizados,
-        conservados,
-        reemplazados
-      }
+      resumen
     });
   } catch (error) {
     console.error('[CATALOGO] Error al importar PDF:', error);
@@ -362,6 +459,8 @@ async function agregarManualCatalogo(req, res) {
 module.exports = {
   listarCatalogo,
   obtenerResumenCatalogo,
+  previsualizarCatalogoPdf,
+  confirmarImportacionCatalogo,
   importarCatalogoPdf,
   agregarManualCatalogo
 };
