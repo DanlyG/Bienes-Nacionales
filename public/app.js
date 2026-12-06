@@ -5724,25 +5724,46 @@ function actualizarIndicadoresCarrusel(index) {
 // ==============================================================================
 
 /**
- * Abre el modal para escribir el nombre personalizado del archivo a exportar
+ * Actualiza el tipo de exportación seleccionado dentro del modal
  */
-function solicitarExportacionConNombre(tipo) {
-  const modal = document.getElementById('modal-exportar-archivo');
+function actualizarTipoExportacionModal(tipo) {
   const inputNombre = document.getElementById('input-nombre-archivo-exportar');
   const inputTipo = document.getElementById('input-tipo-exportar');
   const subtitulo = document.getElementById('modal-exportar-subtitulo');
+  const tipoNorm = (tipo === 'operativos' || tipo === 'inoperativos') ? tipo : 'todos';
+
+  if (inputTipo) inputTipo.value = tipoNorm;
+
+  const fechaIso = new Date().toISOString().slice(0, 10);
+  if (tipoNorm === 'operativos') {
+    if (inputNombre) inputNombre.value = `Bienes_Operativos_${fechaIso}.xlsx`;
+    if (subtitulo) subtitulo.textContent = 'Relación de Bienes Operativos formato Caracas con subtotales VAN';
+  } else if (tipoNorm === 'inoperativos') {
+    if (inputNombre) inputNombre.value = `Bienes_Inoperativos_${fechaIso}.xlsx`;
+    if (subtitulo) subtitulo.textContent = 'Relación de Bienes Inoperativos formato Caracas con subtotales VAN';
+  } else {
+    if (inputNombre) inputNombre.value = `Bienes_Inventario_${fechaIso}.xlsx`;
+    if (subtitulo) subtitulo.textContent = 'Inventario completo (Operativos e Inoperativos) en un solo Excel formato Caracas';
+  }
+}
+
+/**
+ * Abre el modal para discriminar qué bienes exportar (por defecto Todos) y definir el nombre del archivo
+ */
+function solicitarExportacionConNombre(tipo = 'todos') {
+  const modal = document.getElementById('modal-exportar-archivo');
+  const inputNombre = document.getElementById('input-nombre-archivo-exportar');
+  const inputTipo = document.getElementById('input-tipo-exportar');
 
   if (!modal || !inputNombre || !inputTipo) return;
 
-  const fechaIso = new Date().toISOString().slice(0, 10);
-  if (tipo === 'operativos') {
-    inputNombre.value = `Bienes_Operativos_${fechaIso}.xlsx`;
-    if (subtitulo) subtitulo.textContent = 'Relación de Bienes Operativos formato Caracas con subtotales VAN';
-  } else {
-    inputNombre.value = `Bienes_Inoperativos_${fechaIso}.xlsx`;
-    if (subtitulo) subtitulo.textContent = 'Relación de Bienes Inoperativos formato Caracas con subtotales VAN';
-  }
-  inputTipo.value = tipo;
+  const tipoNorm = (tipo === 'operativos' || tipo === 'inoperativos') ? tipo : 'todos';
+  const radios = document.querySelectorAll('input[name="filtro-estado-exportar"]');
+  radios.forEach((r) => {
+    r.checked = (r.value === tipoNorm);
+  });
+
+  actualizarTipoExportacionModal(tipoNorm);
   modal.classList.remove('hidden');
 }
 
@@ -5755,23 +5776,33 @@ function cerrarModalExportarArchivo() {
 }
 
 /**
- * Descarga el archivo Excel con el nombre definido por el usuario
+ * Descarga el archivo Excel con la discriminación y el nombre definidos por el usuario
  */
 function ejecutarDescargaReportePersonalizado() {
   const inputNombre = document.getElementById('input-nombre-archivo-exportar');
   const inputTipo = document.getElementById('input-tipo-exportar');
-  const tipo = inputTipo ? inputTipo.value : 'operativos';
+  const tipo = inputTipo ? inputTipo.value : 'todos';
   let nombre = inputNombre ? inputNombre.value.trim() : '';
 
+  let estado = 'TODOS';
+  let nombreDefecto = 'Bienes_Inventario.xlsx';
+  if (tipo === 'operativos') {
+    estado = 'OPERATIVO';
+    nombreDefecto = 'Bienes_Operativos.xlsx';
+  } else if (tipo === 'inoperativos') {
+    estado = 'INOPERATIVO';
+    nombreDefecto = 'Bienes_Inoperativos.xlsx';
+  }
+
   if (!nombre) {
-    nombre = tipo === 'operativos' ? 'Bienes_Operativos.xlsx' : 'Bienes_Inoperativos.xlsx';
+    nombre = nombreDefecto;
   }
   if (!nombre.toLowerCase().endsWith('.xlsx')) {
     nombre += '.xlsx';
   }
 
   cerrarModalExportarArchivo();
-  window.location.href = `/api/excel/exportar/${tipo}?nombre=${encodeURIComponent(nombre)}`;
+  window.location.href = `/api/excel/exportar/todos?estado=${encodeURIComponent(estado)}&nombre=${encodeURIComponent(nombre)}`;
 }
 
 // ==============================================================================

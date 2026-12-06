@@ -148,8 +148,10 @@ router.post('/plantilla/institucional', verificarAutenticacion, autorizarRoles('
 router.get('/plantilla/institucional', verificarAutenticacion, autorizarRoles('administrador', 'root'), excelController.obtenerPlantillaActiva);
 
 // Exportación Oficial Formato Caracas
+router.get('/excel/exportar/todos', verificarAutenticacion, autorizarRoles('administrador', 'root'), excelController.exportarTodos);
 router.get('/excel/exportar/operativos', verificarAutenticacion, autorizarRoles('administrador', 'root'), excelController.exportarOperativos);
 router.get('/excel/exportar/inoperativos', verificarAutenticacion, autorizarRoles('administrador', 'root'), excelController.exportarInoperativos);
+router.get('/exportar/todos', verificarAutenticacion, autorizarRoles('administrador', 'root'), excelController.exportarTodos);
 router.get('/exportar/operativos', verificarAutenticacion, autorizarRoles('administrador', 'root'), excelController.exportarOperativos);
 router.get('/exportar/inoperativos', verificarAutenticacion, autorizarRoles('administrador', 'root'), excelController.exportarInoperativos);
 

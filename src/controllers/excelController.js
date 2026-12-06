@@ -951,10 +951,11 @@ async function construirLibroFormatoCaracas(filas, tipoBien, opcionesExtra = {})
   let metadata = { ...METADATA_CARACAS_DEFECTO };   // metadatos institucionales por defecto
 
   try {
-    // Buscar la plantilla activa más reciente del tipo solicitado (OPERATIVO o INOPERATIVO)
+    // Buscar la plantilla activa más reciente del tipo solicitado (si es TODOS, usa la plantilla principal OPERATIVO)
+    const tipoPlantilla = tipoBien === 'INOPERATIVO' ? 'INOPERATIVO' : 'OPERATIVO';
     const plantilla = await db.get(
       'SELECT encabezados_json, metadata_json FROM plantillas_institucionales WHERE activo = 1 AND tipo = ? ORDER BY id DESC LIMIT 1',
-      [tipoBien]
+      [tipoPlantilla]
     );
     if (plantilla) {
       if (plantilla.encabezados_json) encabezados = JSON.parse(plantilla.encabezados_json);
@@ -1596,6 +1597,48 @@ async function construirLibroFormatoCaracas(filas, tipoBien, opcionesExtra = {})
   return await workbook.xlsx.writeBuffer();
 }
 
+async function exportarTodos(req, res) {
+  try {
+    const estadoFiltro = String((req && req.query && req.query.estado) || 'TODOS').toUpperCase();
+    let whereSql = "b.estado IN ('OPERATIVO', 'INOPERATIVO')";
+    let tipoPlantilla = 'TODOS';
+    let nombreDefecto = 'Bienes_Inventario';
+
+    if (estadoFiltro === 'OPERATIVO' || estadoFiltro === 'OPERATIVOS') {
+      whereSql = "b.estado = 'OPERATIVO'";
+      tipoPlantilla = 'OPERATIVO';
+      nombreDefecto = 'Bienes_Operativos';
+    } else if (estadoFiltro === 'INOPERATIVO' || estadoFiltro === 'INOPERATIVOS') {
+      whereSql = "b.estado = 'INOPERATIVO'";
+      tipoPlantilla = 'INOPERATIVO';
+      nombreDefecto = 'Bienes_Inoperativos';
+    }
+
+    const bienes = await db.query(
+      `SELECT b.* FROM bienes b
+       WHERE ${whereSql}
+       ORDER BY (
+         SELECT MIN(b2.id) FROM bienes b2 WHERE UPPER(TRIM(b2.unidad_trabajo)) = UPPER(TRIM(b.unidad_trabajo))
+       ) ASC, b.id ASC`
+    );
+
+    const opcionesExtra = {
+      tamano_papel: req && req.query && (req.query.tamano_papel || req.query.papel)
+    };
+    const buffer = await construirLibroFormatoCaracas(bienes, tipoPlantilla, opcionesExtra);
+
+    let nombre = ((req && req.query && req.query.nombre) || nombreDefecto).replace(/[^a-zA-Z0-9_\-\s\.]/g, '').trim() || nombreDefecto;
+    if (!nombre.toLowerCase().endsWith('.xlsx')) nombre += '.xlsx';
+
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${nombre}"`);
+    return res.send(buffer);
+  } catch (error) {
+    console.error('[EXCEL] Error al exportar inventario:', error);
+    return res.status(500).json({ error: 'Error al exportar inventario: ' + error.message });
+  }
+}
+
 async function exportarOperativos(req, res) {
   try {
     const bienes = await db.query(
@@ -1814,6 +1857,7 @@ module.exports = {
   cargarPlantillaInstitucional,
   obtenerPlantillas,
   obtenerPlantillaActiva,
+  exportarTodos,
   exportarOperativos,
   exportarInoperativos,
   obtenerMaestroPlantilla,
