@@ -9,6 +9,13 @@
  * - Transiciones de pestañas y modales limpios.
  */
 
+/* 0. ESCALA VISUAL MÁS AMPLIA EN ESCRITORIO (PC) SIN AFECTAR MÓVIL */
+@media (min-width: 768px) {
+  html {
+    font-size: 18px;
+  }
+}
+
 /* 1. ANIMACIÓN DE SPLASH SCREEN */
 #splash-screen {
   transition: opacity 0.4s ease-out, visibility 0.4s ease-out;
