@@ -24,15 +24,13 @@ async function runSeed() {
 
   // Asegurar migración de columnas en plantillas_institucionales si ya existía la tabla
   try {
-    await db.run("ALTER TABLE plantillas_institucionales ADD COLUMN tipo TEXT DEFAULT 'OPERATIVO'");
-  } catch (errIgnored) {}
-  try {
-    await db.run("ALTER TABLE plantillas_institucionales ADD COLUMN metadata_json TEXT");
+    await db.run("ALTER TABLE plantillas_institucionales ADD COLUMN IF NOT EXISTS tipo TEXT DEFAULT 'OPERATIVO'");
+    await db.run("ALTER TABLE plantillas_institucionales ADD COLUMN IF NOT EXISTS metadata_json TEXT");
   } catch (errIgnored) {}
 
   // Asegurar migración de columna responsable_uso en desincorporaciones si ya existía la tabla
   try {
-    await db.run('ALTER TABLE desincorporaciones ADD COLUMN responsable_uso TEXT');
+    await db.run('ALTER TABLE desincorporaciones ADD COLUMN IF NOT EXISTS responsable_uso TEXT');
   } catch (errIgnored) {
     // Columna ya existe
   }
@@ -41,14 +39,14 @@ async function runSeed() {
   try {
     await db.run(`
       CREATE TABLE IF NOT EXISTS codigos_qr (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        id SERIAL PRIMARY KEY,
         codigo TEXT UNIQUE NOT NULL,
         estado TEXT NOT NULL DEFAULT 'DISPONIBLE' CHECK(estado IN ('DISPONIBLE', 'ASIGNADO')),
         bien_id INTEGER,
         bien_publico TEXT,
         creado_por TEXT,
-        creado_en DATETIME DEFAULT CURRENT_TIMESTAMP,
-        asignado_en DATETIME
+        creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        asignado_en TIMESTAMP
       )
     `);
     await db.run('CREATE INDEX IF NOT EXISTS idx_codigos_qr_codigo ON codigos_qr(codigo)');
@@ -61,9 +59,9 @@ async function runSeed() {
   try {
     await db.run(`
       CREATE TABLE IF NOT EXISTS responsables (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        id SERIAL PRIMARY KEY,
         nombre TEXT UNIQUE NOT NULL,
-        creado_en DATETIME DEFAULT CURRENT_TIMESTAMP
+        creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )
     `);
   } catch (errResp) {
@@ -314,9 +312,13 @@ async function runSeed() {
 
 if (require.main === module) {
   runSeed()
-    .then(() => process.exit(0))
-    .catch(err => {
+    .then(async () => {
+      await db.close();
+      process.exit(0);
+    })
+    .catch(async (err) => {
       console.error('Error durante la siembra de base de datos:', err);
+      await db.close();
       process.exit(1);
     });
 }

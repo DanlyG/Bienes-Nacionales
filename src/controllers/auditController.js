@@ -33,7 +33,7 @@ async function listarHistorialBienes(req, res) {
     const params = [];
 
     if (bien_publico && bien_publico.trim() !== '') {
-      sql += ' AND h.bien_publico LIKE ?';
+      sql += ' AND h.bien_publico ILIKE ?';
       params.push(`%${bien_publico.trim()}%`);
     }
 

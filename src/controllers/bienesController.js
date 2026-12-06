@@ -22,9 +22,9 @@ async function asegurarTablaResponsables() {
   if (tablaResponsablesVerificada) return;
   await db.run(`
     CREATE TABLE IF NOT EXISTS responsables (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      id SERIAL PRIMARY KEY,
       nombre TEXT UNIQUE NOT NULL,
-      creado_en DATETIME DEFAULT CURRENT_TIMESTAMP
+      creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
   `);
   tablaResponsablesVerificada = true;
@@ -48,16 +48,16 @@ async function listarBienes(req, res) {
     if (busqueda && busqueda.trim() !== '') {
       const q = `%${busqueda.trim()}%`;
       sql += ` AND (
-        b.bien_publico LIKE ? OR
-        b.descripcion LIKE ? OR
-        b.serial LIKE ? OR
-        b.marca LIKE ? OR
-        b.modelo LIKE ? OR
-        b.codigo_qr LIKE ? OR
-        b.responsable_uso LIKE ? OR
-        b.clasificacion_sudebip LIKE ? OR
-        b.subcategoria LIKE ? OR
-        b.categoria_general LIKE ?
+        b.bien_publico ILIKE ? OR
+        b.descripcion ILIKE ? OR
+        b.serial ILIKE ? OR
+        b.marca ILIKE ? OR
+        b.modelo ILIKE ? OR
+        b.codigo_qr ILIKE ? OR
+        b.responsable_uso ILIKE ? OR
+        b.clasificacion_sudebip ILIKE ? OR
+        b.subcategoria ILIKE ? OR
+        b.categoria_general ILIKE ?
       )`;
       params.push(q, q, q, q, q, q, q, q, q, q);
     }
@@ -95,9 +95,9 @@ async function listarBienes(req, res) {
       const prefijo = cleanClasif.split('-')[0].substring(0, 2);
       sql += ` AND (
         b.clasificacion_sudebip = ? OR
-        b.clasificacion_sudebip LIKE ? OR
-        b.subcategoria LIKE ? OR
-        b.categoria_general LIKE ?
+        b.clasificacion_sudebip ILIKE ? OR
+        b.subcategoria ILIKE ? OR
+        b.categoria_general ILIKE ?
       )`;
       params.push(cleanClasif, `${prefijo}%`, `%${cleanClasif}%`, `%${cleanClasif}%`);
     }

@@ -1,6 +1,6 @@
 -- ==============================================================================
 -- ESQUEMA SQL: SISTEMA DE GESTIÓN DE BIENES NACIONALES (PWA)
--- Compatible con SQLite local y Turso / LibSQL Cloud
+-- Compatible con PostgreSQL (Neon, Supabase, Railway, Local, etc.)
 -- ==============================================================================
 
 -- 1. TABLA: usuarios
@@ -11,21 +11,21 @@
 --                      historial, import/export Excel, plantilla Caracas y desincorporación.
 --   - 'root': Superusuario oculto; gestiona auditoría de seguridad y reseteo de claves.
 CREATE TABLE IF NOT EXISTS usuarios (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   username TEXT UNIQUE NOT NULL,
   password TEXT NOT NULL,                     -- Hash de bcrypt (NUNCA en texto plano)
   nombre TEXT NOT NULL,
   rol TEXT NOT NULL CHECK(rol IN ('trabajador', 'administrador', 'root')),
   cargo TEXT NOT NULL,
   foto_perfil TEXT,                           -- Ruta o Data URI de la foto de perfil (opcional)
-  creado_en DATETIME DEFAULT CURRENT_TIMESTAMP,
-  actualizado_en DATETIME DEFAULT CURRENT_TIMESTAMP
+  creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  actualizado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 2. TABLA: catalogo_sudebip
 -- Catálogo oficial de clasificación de bienes muebles (categorías generales y subcategorías).
 CREATE TABLE IF NOT EXISTS catalogo_sudebip (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   codigo TEXT UNIQUE NOT NULL,                -- Código oficial ej: 20000-0000
   descripcion TEXT NOT NULL,                  -- Denominación oficial
   nivel TEXT NOT NULL CHECK(nivel IN ('general', 'subcategoria')),
@@ -35,17 +35,17 @@ CREATE TABLE IF NOT EXISTS catalogo_sudebip (
 -- 3. TABLA: areas (Unidades de Trabajo dinámicas)
 -- Almacena las áreas institucionales registradas con soporte para "+ Añadir nueva".
 CREATE TABLE IF NOT EXISTS areas (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   nombre TEXT UNIQUE NOT NULL,                -- Nombre del área (ej: 'ADMINISTRACION', 'DEPOSITO')
   descripcion TEXT,                           -- Descripción opcional
-  creado_en DATETIME DEFAULT CURRENT_TIMESTAMP
+  creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 3.1 TABLA: responsables (Catálogo de custodios/responsables de uso)
 CREATE TABLE IF NOT EXISTS responsables (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   nombre TEXT UNIQUE NOT NULL,
-  creado_en DATETIME DEFAULT CURRENT_TIMESTAMP
+  creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 4. TABLA: bienes
@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS responsables (
 -- REGLA CLAVE: 'bien_publico' NO es UNIQUE porque periféricos como mouse y teclado
 -- comparten el MISMO número de bien público institucional que su CPU.
 CREATE TABLE IF NOT EXISTS bienes (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   bien_publico TEXT NOT NULL,                 -- Código de bien público institucional (ej: BN-2024-00101)
   descripcion TEXT NOT NULL,                  -- Descripción del activo
   clasificacion_sudebip TEXT NOT NULL,        -- Código de clasificación oficial (ej: 20100-0000)
@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS bienes (
   modelo TEXT NOT NULL,
   serial TEXT NOT NULL,                       -- Número de serie original (o 'NO POSEE')
   color TEXT,
-  costo REAL DEFAULT 0.0,
+  costo DOUBLE PRECISION DEFAULT 0.0,
   estado TEXT NOT NULL CHECK(estado IN ('OPERATIVO', 'INOPERATIVO', 'DESINCORPORADO')), -- Terminología estricta
   unidad_trabajo TEXT NOT NULL,               -- Área / Unidad de Trabajo
   responsable_uso TEXT,                       -- Funcionario custodio asignado
@@ -73,14 +73,14 @@ CREATE TABLE IF NOT EXISTS bienes (
   padre_bien_publico TEXT,                    -- Referencia opcional al equipo principal
   inconsistencias TEXT,                       -- Banderas de alerta en JSON detectadas en importación
   creado_por TEXT,                            -- Usuario que registró el bien
-  creado_en DATETIME DEFAULT CURRENT_TIMESTAMP,
-  actualizado_en DATETIME DEFAULT CURRENT_TIMESTAMP
+  creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  actualizado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 5. TABLA: historial_bienes
 -- Auditoría de movimientos de bienes: creación, vinculación QR, cambios de estado, área y ediciones.
 CREATE TABLE IF NOT EXISTS historial_bienes (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   bien_id INTEGER NOT NULL,
   bien_publico TEXT NOT NULL,
   tipo_evento TEXT NOT NULL CHECK(tipo_evento IN ('CREACION', 'ASIGNACION_QR', 'CAMBIO_ESTADO', 'CAMBIO_UBICACION', 'EDICION', 'DESINCORPORACION')),
@@ -89,7 +89,7 @@ CREATE TABLE IF NOT EXISTS historial_bienes (
   usuario_id INTEGER,
   usuario_nombre TEXT NOT NULL,
   usuario_rol TEXT NOT NULL,
-  fecha DATETIME DEFAULT CURRENT_TIMESTAMP,
+  fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (bien_id) REFERENCES bienes(id) ON DELETE CASCADE
 );
 
@@ -97,27 +97,27 @@ CREATE TABLE IF NOT EXISTS historial_bienes (
 -- Registro de eventos críticos de seguridad y gestión de usuarios (exclusivo para 'root').
 -- NUNCA almacena contraseñas en texto plano.
 CREATE TABLE IF NOT EXISTS auditoria_sistema (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  tipo_evento TEXT NOT NULL CHECK(tipo_evento IN ('LOGIN', 'CREAR_USUARIO', 'RESTABLECER_PASSWORD', 'ELIMINAR_USUARIO', 'IMPORTACION_MASIVA', 'DESINCORPORACION', 'PLANTILLA_INSTITUCIONAL')),
+  id SERIAL PRIMARY KEY,
+  tipo_evento TEXT NOT NULL CHECK(tipo_evento IN ('LOGIN', 'CREAR_USUARIO', 'RESTABLECER_PASSWORD', 'ELIMINAR_USUARIO', 'IMPORTACION_MASIVA', 'DESINCORPORACION', 'PLANTILLA_INSTITUCIONAL', 'EDICION_AREA', 'EDICION_RESPONSABLE')),
   descripcion TEXT NOT NULL,
   usuario_id INTEGER,
   usuario_nombre TEXT NOT NULL,
   usuario_rol TEXT NOT NULL,
   ip TEXT,
-  fecha DATETIME DEFAULT CURRENT_TIMESTAMP
+  fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 7. TABLA: sesiones_actividad
 -- Monitoreo de actividad y horas de sesión para auditoría del superusuario 'root'.
 -- Mide las horas/minutos activos por usuario y día sin exponer reloj público.
 CREATE TABLE IF NOT EXISTS sesiones_actividad (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   usuario_id INTEGER NOT NULL,
   usuario_nombre TEXT NOT NULL,
   usuario_rol TEXT NOT NULL,
   fecha_dia TEXT NOT NULL,                    -- Fecha en formato 'YYYY-MM-DD'
-  inicio_sesion DATETIME DEFAULT CURRENT_TIMESTAMP,
-  ultimo_ping DATETIME DEFAULT CURRENT_TIMESTAMP,
+  inicio_sesion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  ultimo_ping TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   minutos_activo INTEGER DEFAULT 0,           -- Minutos acumulados de actividad en el día
   ip TEXT,
   FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
@@ -126,7 +126,7 @@ CREATE TABLE IF NOT EXISTS sesiones_actividad (
 -- 8. TABLA: plantillas_institucionales
 -- Almacena la estructura de las plantillas maestras oficiales (Operativos e Inoperativos - Formato Caracas)
 CREATE TABLE IF NOT EXISTS plantillas_institucionales (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   nombre TEXT NOT NULL,                       -- Nombre de la plantilla (ej: 'Plantilla Institucional Operativos')
   formato TEXT DEFAULT 'Caracas',             -- Identificador del formato institucional
   tipo TEXT DEFAULT 'OPERATIVO',              -- 'OPERATIVO' o 'INOPERATIVO'
@@ -134,13 +134,13 @@ CREATE TABLE IF NOT EXISTS plantillas_institucionales (
   metadata_json TEXT,                         -- Metadatos adicionales (cabeceras, pie legal, notas)
   activo INTEGER DEFAULT 1,
   creado_por TEXT,
-  actualizado_en DATETIME DEFAULT CURRENT_TIMESTAMP
+  actualizado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 9. TABLA: desincorporaciones
 -- Registro histórico formal de bajas patrimoniales con motivo y acta.
 CREATE TABLE IF NOT EXISTS desincorporaciones (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   bien_id INTEGER NOT NULL,
   bien_publico TEXT NOT NULL,
   descripcion_bien TEXT NOT NULL,
@@ -149,20 +149,20 @@ CREATE TABLE IF NOT EXISTS desincorporaciones (
   responsable_uso TEXT,
   motivo_justificacion TEXT NOT NULL,
   desincorporado_por TEXT NOT NULL,
-  fecha DATETIME DEFAULT CURRENT_TIMESTAMP
+  fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 10. TABLA: codigos_qr
 -- Catálogo de códigos QR genéricos generados (ej: 'QR001', 'QR002') y su estado de asignación.
 CREATE TABLE IF NOT EXISTS codigos_qr (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   codigo TEXT UNIQUE NOT NULL,                -- Identificador genérico oficial (ej: 'QR001')
   estado TEXT NOT NULL DEFAULT 'DISPONIBLE' CHECK(estado IN ('DISPONIBLE', 'ASIGNADO')),
   bien_id INTEGER,                            -- ID del bien vinculado (NULL si aún está disponible)
   bien_publico TEXT,                          -- Número de bien público institucional asociado
   creado_por TEXT,                            -- Usuario que generó el código QR
-  creado_en DATETIME DEFAULT CURRENT_TIMESTAMP,
-  asignado_en DATETIME                        -- Fecha y hora exacta de vinculación a un bien
+  creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  asignado_en TIMESTAMP                       -- Fecha y hora exacta de vinculación a un bien
 );
 
 -- Índices optimizados para consultas de alta velocidad

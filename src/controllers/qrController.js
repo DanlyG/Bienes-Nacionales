@@ -196,7 +196,7 @@ async function listarQr(req, res) {
       const qNorm = formatearCodigoQrFlexible(busqueda);
       const comodin = `%${busqueda}%`;
       const comodinNorm = `%${qNorm}%`;
-      condiciones.push('(q.codigo LIKE ? OR q.codigo LIKE ? OR q.bien_publico LIKE ? OR b.descripcion LIKE ? OR b.unidad_trabajo LIKE ?)');
+      condiciones.push('(q.codigo ILIKE ? OR q.codigo ILIKE ? OR q.bien_publico ILIKE ? OR b.descripcion ILIKE ? OR b.unidad_trabajo ILIKE ?)');
       params.push(comodin, comodinNorm, comodin, comodin, comodin);
     }
 
