@@ -2,27 +2,26 @@
  * ==============================================================================
  * SERVICIO DE PARSEO DE CATÁLOGO DE BIENES DESDE PDF (catalogoPdfParser.js)
  * ==============================================================================
- * Utiliza PDF.js directamente para extraer cada fragmento de texto con sus
- * coordenadas (x, y) por página, permitiendo:
- * 1. Reconstrucción fiel de filas y detección automática de páginas multi-columna.
- * 2. Filtrado inteligente de encabezados, títulos de manual/anexo, nombres de
- *    columnas y números de página repetidos entre páginas.
- * 3. Unión limpia de descripciones divididas en múltiples líneas.
- * 4. Clasificación jerárquica estricta por código (XXXXX-XXXX):
- *    - XX000-0000 -> Categoría General
- *    - *-0000 (distinto de XX000-0000) -> Subcategoría
- *    - Otros -> Categoría Específica / Ítem (hereda Subcategoría y Cat. General)
- * 5. Generación de reporte de diagnóstico y advertencias para vista previa editable.
+ * Utiliza PDF.js para extraer cada fragmento de texto con sus coordenadas (x, y)
+ * y reconstruir fielmente tablas institucionales de 4 columnas:
+ *   - Columna 1: Código de Subcategoría / General (XXXXX-0000)
+ *   - Columna 2: Descripción de Subcategoría / General (con soporte rowspan y multilínea)
+ *   - Columna 3: Código de Categoría Específica (XXXXX-YYYY)
+ *   - Columna 4: Descripción de Categoría Específica (multilínea dentro de su columna)
+ *
+ * Reglas clave:
+ * - Nunca mezcla texto de Columna 4 (derecha) con Columna 2 (izquierda).
+ * - Propaga celdas combinadas (rowspan) de subcategorías sin duplicarlas cuando
+ *   abarcan múltiples filas o continúan en páginas siguientes.
+ * - Incluye fallback automático para PDFs de 2 columnas (Código | Descripción).
  */
 
 const pdfjsLib = require('pdf-parse/lib/pdf.js/v1.10.100/build/pdf.js');
 
-// Desactivar worker externo en entorno Node/Serverless
 if (pdfjsLib.GlobalWorkerOptions) {
   pdfjsLib.GlobalWorkerOptions.workerSrc = '';
 }
 
-// Normaliza guiones largos (–, —) a guion estándar (-) y colapsa espacios
 function normalizarTexto(texto) {
   return String(texto || '')
     .replace(/[\u2012\u2013\u2014\u2015\u2212]/g, '-')
@@ -31,11 +30,9 @@ function normalizarTexto(texto) {
     .trim();
 }
 
-// Patrón para detectar código al inicio o dentro de una fila: XXXXX-XXXX o XX-XXX-XXXX
+const REGEX_CODIGO_TOKEN = /^(?:(\d{2})\s*-\s*(\d{3})\s*-\s*(\d{4})|(\d{4,5})\s*-\s*(\d{4}))$/;
 const REGEX_CODIGO_INICIO = /^(?:(\d{2})\s*-\s*(\d{3})\s*-\s*(\d{4})|(\d{4,5})\s*-\s*(\d{4}))(?:\s+(.*))?$/;
-const REGEX_CODIGO_EN_TEXTO = /(?:^|\s)(\d{2}\s*-\s*\d{3}\s*-\s*\d{4}|\d{4,5}\s*-\s*\d{4})(?:\s|$)/g;
 
-// Patrones conocidos de encabezados institucionales, columnas de tabla y pies de página
 const REGEX_RUIDO_INSTITUCIONAL = new RegExp(
   [
     '^p[aá]gina\\s+\\d+(\\s*(de|\\/)\\s*\\d+)?$',
@@ -64,13 +61,11 @@ function normalizarCodigoCapturado(match) {
 }
 
 /**
- * Agrupa fragmentos de texto en líneas visuales usando su coordenada Y (tolerancia ±3.5pt)
- * y los ordena de izquierda a derecha por su coordenada X.
+ * Agrupa fragmentos de texto (dentro de una misma banda X/columna) en líneas por Y (±3.5pt).
  */
 function agruparEnLineasPorCoordenadas(items) {
   if (!items || items.length === 0) return [];
 
-  // Ordenar primero de arriba hacia abajo (Y descendente) y luego izquierda a derecha (X ascendente)
   const ordenados = [...items].sort((a, b) => {
     if (Math.abs(b.y - a.y) > 3.5) return b.y - a.y;
     return a.x - b.x;
@@ -101,42 +96,54 @@ function agruparEnLineasPorCoordenadas(items) {
     }
     return {
       y: fila.y,
+      x: fila.items[0] ? fila.items[0].x : 0,
       texto: normalizarTexto(texto)
     };
   }).filter(f => f.texto.length > 0);
 }
 
 /**
- * Detecta si una página tiene diseño multi-columna (ej. dos listados lado a lado)
- * verificando si varias líneas tienen 2+ códigos XXXXX-XXXX en la misma banda Y.
+ * Detecta la coordenada X que separa el bloque izquierdo (Col 1 + Col 2: Subcategorías)
+ * del bloque derecho (Col 3 + Col 4: Categorías Específicas) en tablas de 4 columnas.
+ * Retorna null si el PDF no tiene estructura de 4 columnas.
  */
-function reconstruirLineasDePagina(rawItems, pageWidth) {
-  const filasIniciales = agruparEnLineasPorCoordenadas(rawItems);
-  let filasConMultiCodigo = 0;
+function detectarSeparador4Columnas(paginasRawItems) {
+  const xSubcat = [];
+  const xEspecifica = [];
 
-  for (const f of filasIniciales) {
-    const matches = f.texto.match(REGEX_CODIGO_EN_TEXTO);
-    if (matches && matches.length >= 2) {
-      filasConMultiCodigo++;
+  for (const pag of paginasRawItems) {
+    for (const it of pag.items) {
+      const txt = normalizarTexto(it.str);
+      const m = txt.match(REGEX_CODIGO_TOKEN);
+      if (!m) continue;
+      const cod = normalizarCodigoCapturado(m);
+      if (cod.endsWith('-0000')) {
+        xSubcat.push(it.x);
+      } else {
+        xEspecifica.push(it.x);
+      }
     }
   }
 
-  // Si hay 2 o más filas con múltiples códigos en la misma línea, dividir por la mitad X de la página
-  if (filasConMultiCodigo >= 2 && pageWidth > 0) {
-    const splitX = pageWidth / 2;
-    const colIzq = rawItems.filter(it => it.x < splitX);
-    const colDer = rawItems.filter(it => it.x >= splitX);
-    return [
-      ...agruparEnLineasPorCoordenadas(colIzq),
-      ...agruparEnLineasPorCoordenadas(colDer)
-    ];
+  if (xSubcat.length === 0 || xEspecifica.length === 0) {
+    return null;
   }
 
-  return filasIniciales;
+  xSubcat.sort((a, b) => a - b);
+  xEspecifica.sort((a, b) => a - b);
+
+  const medSub = xSubcat[Math.floor(xSubcat.length / 2)];
+  const minEsp = xEspecifica[Math.floor(xEspecifica.length * 0.1)];
+
+  // Si los códigos específicos están claramente a la derecha de los códigos -0000 (>= 80pt)
+  if ((minEsp - medSub) >= 80) {
+    return minEsp - 8;
+  }
+  return null;
 }
 
 /**
- * Aplica las reglas jerárquicas por código (XXXXX-XXXX) y asigna padre activo:
+ * Aplica la jerarquía por código (XXXXX-XXXX):
  * - XX000-0000 -> Categoría General
  * - *-0000 (distinto de XX000-0000) -> Subcategoría
  * - Otro -> Categoría Específica / Ítem
@@ -146,7 +153,6 @@ function asignarJerarquia(items) {
   const subcatPorPref3 = new Map();
   const subcatPorPref4 = new Map();
 
-  // Primera pasada: indexar generales y subcategorías
   for (const item of items) {
     const [izq = '', der = ''] = String(item.codigo || '').split('-');
     const esGeneral = der === '0000' && izq.endsWith('000');
@@ -167,7 +173,6 @@ function asignarJerarquia(items) {
     }
   }
 
-  // Segunda pasada: resolver padres activos y nombres legibles para la vista previa
   let catGeneralActiva = null;
   let subcatActiva = null;
 
@@ -211,8 +216,114 @@ function asignarJerarquia(items) {
 }
 
 /**
+ * Procesa una lista de páginas cuando se detecta tabla de 4 columnas (Col 1+2 | Col 3+4).
+ * Cada lado se reconstruye independientemente para evitar mezclar descripciones entre columnas.
+ */
+function procesarTabla4Columnas(paginasRawItems, splitMidX, frecuenciaLineas, numPages) {
+  const descartadasMuestra = [];
+  let totalDescartadas = 0;
+  let totalLineasRaw = 0;
+  let autoDepurados = 0;
+
+  const registrosOrdenados = [];
+  const subcatsPorCodigo = new Map();
+  let ultimoIzq = null;
+  let ultimoDer = null;
+
+  const esLineaRuido = (txt) => {
+    const upper = txt.toUpperCase();
+    const repetida = numPages > 1 && (frecuenciaLineas.get(upper) || 0) >= 2;
+    return repetida || REGEX_RUIDO_INSTITUCIONAL.test(txt);
+  };
+
+  const registrarDescarte = (txt) => {
+    totalDescartadas++;
+    if (descartadasMuestra.length < 40 && !descartadasMuestra.includes(txt)) {
+      descartadasMuestra.push(txt);
+    }
+  };
+
+  for (const pag of paginasRawItems) {
+    const rawIzq = pag.items.filter(it => it.x < splitMidX);
+    const rawDer = pag.items.filter(it => it.x >= splitMidX);
+
+    const lineasIzq = agruparEnLineasPorCoordenadas(rawIzq);
+    const lineasDer = agruparEnLineasPorCoordenadas(rawDer);
+    totalLineasRaw += lineasIzq.length + lineasDer.length;
+
+    // 1. Procesar bloque IZQUIERDO (Col 1: Código Subcat/General + Col 2: Descripción)
+    let huerfanoCol2 = [];
+    for (const l of lineasIzq) {
+      const m = l.texto.match(REGEX_CODIGO_INICIO);
+      if (m) {
+        const codigo = normalizarCodigoCapturado(m);
+        let descripcion = normalizarTexto(m[6] || '');
+        if (huerfanoCol2.length > 0 && !descripcion) {
+          descripcion = normalizarTexto(huerfanoCol2.join(' '));
+          huerfanoCol2 = [];
+        }
+
+        if (subcatsPorCodigo.has(codigo)) {
+          // Rowspan continuado en otra página o bloque: reutilizar sin duplicar
+          const existente = subcatsPorCodigo.get(codigo);
+          if (descripcion && (!existente.descripcion || descripcion.length > existente.descripcion.length)) {
+            existente.descripcion = descripcion;
+          }
+          ultimoIzq = existente;
+          autoDepurados++;
+        } else {
+          const nuevo = { codigo, descripcion, pagina: pag.pagina, y: l.y, advertencia: null };
+          subcatsPorCodigo.set(codigo, nuevo);
+          registrosOrdenados.push(nuevo);
+          ultimoIzq = nuevo;
+        }
+      } else if (esLineaRuido(l.texto)) {
+        registrarDescarte(l.texto);
+        ultimoIzq = null;
+      } else if (ultimoIzq) {
+        // Continuación de descripción dentro de Columna 2 (nunca invade Columna 4)
+        ultimoIzq.descripcion = normalizarTexto(`${ultimoIzq.descripcion} ${l.texto}`);
+      } else {
+        huerfanoCol2.push(l.texto);
+      }
+    }
+
+    // 2. Procesar bloque DERECHO (Col 3: Código Específica + Col 4: Descripción)
+    ultimoDer = null;
+    for (const l of lineasDer) {
+      const m = l.texto.match(REGEX_CODIGO_INICIO);
+      if (m) {
+        const codigo = normalizarCodigoCapturado(m);
+        const descripcion = normalizarTexto(m[6] || '');
+        const nuevo = { codigo, descripcion, pagina: pag.pagina, y: l.y, advertencia: null };
+        registrosOrdenados.push(nuevo);
+        ultimoDer = nuevo;
+      } else if (esLineaRuido(l.texto)) {
+        registrarDescarte(l.texto);
+        ultimoDer = null;
+      } else if (ultimoDer) {
+        // Continuación de descripción dentro de Columna 4 (nunca invade Columna 2)
+        ultimoDer.descripcion = normalizarTexto(`${ultimoDer.descripcion} ${l.texto}`);
+      } else {
+        registrarDescarte(l.texto);
+      }
+    }
+
+    // Al cambiar de página, resetear continuación activa derecha para evitar cruces entre páginas
+    ultimoDer = null;
+  }
+
+  return {
+    itemsCrudos: registrosOrdenados,
+    totalLineasRaw,
+    totalDescartadas,
+    autoDepurados,
+    descartadasMuestra
+  };
+}
+
+/**
  * Extrae y valida el catálogo desde un Buffer PDF sin guardarlo todavía en BD.
- * Devuelve { items, diagnostico } listos para la vista previa editable.
  */
 async function parsearCatalogoPdf(pdfBuffer) {
   if (!Buffer.isBuffer(pdfBuffer) || pdfBuffer.length < 5) {
@@ -239,11 +350,7 @@ async function parsearCatalogoPdf(pdfBuffer) {
     throw new Error('El PDF no contiene páginas.');
   }
 
-  // 1. Extraer líneas por coordenadas (x, y) de todas las páginas
-  const paginasLineas = [];
-  const frecuenciaLineasSinCodigo = new Map();
-  let totalLineasRaw = 0;
-
+  const paginasRawItems = [];
   for (let p = 1; p <= numPages; p++) {
     const page = await pdfDoc.getPage(p);
     const viewport = page.getViewport(1.0);
@@ -258,103 +365,107 @@ async function parsearCatalogoPdf(pdfBuffer) {
       }))
       .filter(it => it.str.trim().length > 0);
 
-    const lineas = reconstruirLineasDePagina(rawItems, viewport.width);
-    totalLineasRaw += lineas.length;
-    paginasLineas.push({ pagina: p, lineas });
+    paginasRawItems.push({ pagina: p, width: viewport.width, items: rawItems });
+  }
 
-    // Contar en cuántas páginas distintas aparece cada línea sin código (para detectar cabeceras/pies repetidos)
-    const vistasEnPagina = new Set();
-    for (const l of lineas) {
+  const splitMidX = detectarSeparador4Columnas(paginasRawItems);
+
+  // Contar líneas sin código repetidas entre páginas para detectar encabezados/pies
+  const frecuenciaLineas = new Map();
+  for (const pag of paginasRawItems) {
+    const segmentos = splitMidX
+      ? [
+          ...agruparEnLineasPorCoordenadas(pag.items.filter(i => i.x < splitMidX)),
+          ...agruparEnLineasPorCoordenadas(pag.items.filter(i => i.x >= splitMidX))
+        ]
+      : agruparEnLineasPorCoordenadas(pag.items);
+
+    const vistas = new Set();
+    for (const l of segmentos) {
       if (!REGEX_CODIGO_INICIO.test(l.texto)) {
         const key = l.texto.toUpperCase();
-        if (!vistasEnPagina.has(key)) {
-          vistasEnPagina.add(key);
-          frecuenciaLineasSinCodigo.set(key, (frecuenciaLineasSinCodigo.get(key) || 0) + 1);
+        if (!vistas.has(key)) {
+          vistas.add(key);
+          frecuenciaLineas.set(key, (frecuenciaLineas.get(key) || 0) + 1);
         }
       }
     }
   }
 
-  // 2. Filtrar ruido/encabezados y construir pares (código, descripción)
-  const itemsCrudos = [];
-  const codigosVistos = new Map();
-  const descartadasMuestra = [];
-  let totalDescartadas = 0;
-  let ultimoItem = null;
+  let resultado;
+  if (splitMidX !== null) {
+    resultado = procesarTabla4Columnas(paginasRawItems, splitMidX, frecuenciaLineas, numPages);
+  } else {
+    // Fallback para PDFs de 2 columnas (Código | Descripción)
+    const itemsCrudos = [];
+    const descartadasMuestra = [];
+    let totalDescartadas = 0;
+    let totalLineasRaw = 0;
+    let ultimoItem = null;
 
-  for (const pag of paginasLineas) {
-    for (const l of pag.lineas) {
-      const txt = l.texto;
-      const match = txt.match(REGEX_CODIGO_INICIO);
-
-      if (match) {
-        const codigo = normalizarCodigoCapturado(match);
-        const descripcion = normalizarTexto(match[6] || '');
-        const esDuplicado = codigosVistos.has(codigo);
-        codigosVistos.set(codigo, (codigosVistos.get(codigo) || 0) + 1);
-
-        const nuevo = {
-          codigo,
-          descripcion,
-          pagina: pag.pagina,
-          advertencia: esDuplicado
-            ? 'Código duplicado en el PDF'
-            : (descripcion.length < 3 ? 'Descripción vacía o muy corta' : null)
-        };
-        itemsCrudos.push(nuevo);
-        ultimoItem = nuevo;
-      } else {
-        const upper = txt.toUpperCase();
-        const esRepetidaEntrePaginas = numPages > 1 && (frecuenciaLineasSinCodigo.get(upper) || 0) >= 2;
-        const esRuidoConocido = REGEX_RUIDO_INSTITUCIONAL.test(txt);
-
-        if (esRepetidaEntrePaginas || esRuidoConocido) {
-          totalDescartadas++;
-          ultimoItem = null; // Corta continuación multilínea si cruza un encabezado/pie de página
-          if (descartadasMuestra.length < 40 && !descartadasMuestra.includes(txt)) {
-            descartadasMuestra.push(txt);
-          }
-        } else if (ultimoItem) {
-          // Continuación de descripción en línea siguiente
-          ultimoItem.descripcion = normalizarTexto(`${ultimoItem.descripcion} ${txt}`);
-          if (ultimoItem.advertencia === 'Descripción vacía o muy corta' && ultimoItem.descripcion.length >= 3) {
-            ultimoItem.advertencia = null;
-          }
+    for (const pag of paginasRawItems) {
+      const lineas = agruparEnLineasPorCoordenadas(pag.items);
+      totalLineasRaw += lineas.length;
+      for (const l of lineas) {
+        const m = l.texto.match(REGEX_CODIGO_INICIO);
+        if (m) {
+          const nuevo = {
+            codigo: normalizarCodigoCapturado(m),
+            descripcion: normalizarTexto(m[6] || ''),
+            pagina: pag.pagina,
+            advertencia: null
+          };
+          itemsCrudos.push(nuevo);
+          ultimoItem = nuevo;
         } else {
-          totalDescartadas++;
-          if (descartadasMuestra.length < 40 && !descartadasMuestra.includes(txt)) {
-            descartadasMuestra.push(txt);
+          const upper = l.texto.toUpperCase();
+          const repetida = numPages > 1 && (frecuenciaLineas.get(upper) || 0) >= 2;
+          if (repetida || REGEX_RUIDO_INSTITUCIONAL.test(l.texto)) {
+            totalDescartadas++;
+            ultimoItem = null;
+            if (descartadasMuestra.length < 40 && !descartadasMuestra.includes(l.texto)) {
+              descartadasMuestra.push(l.texto);
+            }
+          } else if (ultimoItem) {
+            ultimoItem.descripcion = normalizarTexto(`${ultimoItem.descripcion} ${l.texto}`);
+          } else {
+            totalDescartadas++;
           }
         }
       }
+      ultimoItem = null;
     }
-    // Al cambiar de página, no concatenar texto suelto de la página siguiente a menos que no haya encabezado
-    ultimoItem = null;
+
+    resultado = {
+      itemsCrudos,
+      totalLineasRaw,
+      totalDescartadas,
+      autoDepurados: 0,
+      descartadasMuestra
+    };
   }
 
-  if (itemsCrudos.length === 0) {
+  if (resultado.itemsCrudos.length === 0) {
     throw new Error(
-      'No se encontraron códigos de clasificación válidos en el PDF (formato esperado: XXXXX-XXXX seguido de su descripción). Si el documento es una imagen escaneada, requiere OCR previo.'
+      'No se encontraron códigos de clasificación válidos en el PDF (formato esperado: XXXXX-XXXX seguido de su descripción).'
     );
   }
 
-  // 3. Depuración preventiva de lecturas dobles vacías o idénticas (ej. índice vs cuerpo)
-  //    - Si un mismo código aparece con descripción válida y también con descripción vacía (< 3 chars),
-  //      se descarta automáticamente la lectura vacía para no generar falsos duplicados.
-  //    - Si un mismo código aparece dos veces con la MISMA descripción exacta, se conserva solo uno.
-  //    - Si tiene descripciones DISTINTAS, se conservan ambos para que el usuario decida en la vista previa.
+  // Depuración final de duplicados vacíos o idénticos, conservando solo conflictos reales
   const porCodigo = new Map();
-  for (const it of itemsCrudos) {
+  for (const it of resultado.itemsCrudos) {
     if (!porCodigo.has(it.codigo)) porCodigo.set(it.codigo, []);
     porCodigo.get(it.codigo).push(it);
   }
 
   const itemsDepurados = [];
-  let autoDepurados = 0;
+  let autoDepurados = resultado.autoDepurados || 0;
 
   for (const [, grupo] of porCodigo.entries()) {
     if (grupo.length === 1) {
-      itemsDepurados.push(grupo[0]);
+      const u = grupo[0];
+      u.advertencia = String(u.descripcion || '').trim().length < 2 ? 'Sin descripción' : null;
+      itemsDepurados.push(u);
       continue;
     }
 
@@ -362,7 +473,6 @@ async function parsearCatalogoPdf(pdfBuffer) {
     const pool = conTexto.length > 0 ? conTexto : grupo;
     autoDepurados += (grupo.length - pool.length);
 
-    // Deduplicar descripciones idénticas dentro del mismo código
     const vistosDesc = new Set();
     const unicos = [];
     for (const g of pool) {
@@ -377,13 +487,15 @@ async function parsearCatalogoPdf(pdfBuffer) {
 
     for (const u of unicos) {
       u.advertencia = unicos.length > 1
-        ? 'Código duplicado en el PDF'
-        : (String(u.descripcion || '').trim().length < 3 ? 'Descripción vacía o muy corta' : null);
+        ? 'Código duplicado'
+        : (String(u.descripcion || '').trim().length < 2 ? 'Sin descripción' : null);
       itemsDepurados.push(u);
     }
   }
 
-  // Conservar orden original de aparición (por página y orden de lectura)
+  // Ordenar por código para presentar la jerarquía limpia (General -> Subcategoría -> Específica)
+  itemsDepurados.sort((a, b) => a.codigo.localeCompare(b.codigo));
+
   const items = asignarJerarquia(itemsDepurados);
   const advertenciasCount = items.filter(i => Boolean(i.advertencia)).length;
 
@@ -391,17 +503,20 @@ async function parsearCatalogoPdf(pdfBuffer) {
     items,
     diagnostico: {
       paginas_procesadas: numPages,
-      lineas_totales: totalLineasRaw,
+      modo_columnas: splitMidX !== null ? 'Tabla 4 columnas (X/Y)' : 'Listado estándar',
+      lineas_totales: resultado.totalLineasRaw,
       registros_detectados: items.length,
-      lineas_descartadas: totalDescartadas,
+      lineas_descartadas: resultado.totalDescartadas,
       auto_depurados: autoDepurados,
       advertencias: advertenciasCount,
-      muestra_descartadas: descartadasMuestra
+      muestra_descartadas: resultado.descartadasMuestra
     }
   };
 }
 
 module.exports = {
   parsearCatalogoPdf,
-  asignarJerarquia
+  asignarJerarquia,
+  detectarSeparador4Columnas,
+  procesarTabla4Columnas
 };
