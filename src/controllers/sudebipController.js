@@ -13,6 +13,7 @@
  */
 
 const { db } = require('../../database/db');
+const { reconciliarInconsistenciasCatalogo } = require('../services/inconsistenciasService');
 const { parsearCatalogoPdf, asignarJerarquia } = require('../services/catalogoPdfParser');
 
 let tablaMetadataVerificada = false;
@@ -219,6 +220,12 @@ async function aplicarRegistrosCatalogo(itemsRaw, modo, nombreOriginal, reqUser,
     throw txErr;
   } finally {
     client.release();
+  }
+
+  try {
+    await reconciliarInconsistenciasCatalogo(db);
+  } catch (recErr) {
+    console.warn('[CATALOGO] No se pudieron reconciliar inconsistencias tras importación:', recErr.message);
   }
 
   try {
@@ -436,6 +443,12 @@ async function agregarManualCatalogo(req, res) {
       'INSERT INTO catalogo_sudebip (codigo, descripcion, nivel, codigo_padre) VALUES (?, ?, ?, ?)',
       [codigoFinal, descLimpia, nivelFinal, codigoPadreFinal]
     );
+
+    try {
+      await reconciliarInconsistenciasCatalogo(db, codigoFinal);
+    } catch (recErr) {
+      console.warn('[CATALOGO] No se pudieron reconciliar inconsistencias tras alta manual:', recErr.message);
+    }
 
     const nuevoItem = {
       id: insertRes.lastInsertRowid,

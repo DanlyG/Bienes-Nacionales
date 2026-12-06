@@ -11,6 +11,7 @@
  */
 
 const { db } = require('../../database/db');
+const { evaluarInconsistenciasBien } = require('../services/inconsistenciasService');
 
 let tablaResponsablesVerificada = false;
 
@@ -746,8 +747,39 @@ async function actualizarBien(req, res) {
       }
     });
 
-    if (cambiosTexto.length === 0) {
+    const clasificacionFinal = datosNuevos.clasificacion_sudebip !== undefined
+      ? datosNuevos.clasificacion_sudebip.trim()
+      : actual.clasificacion_sudebip;
+    const serialFinal = datosNuevos.serial !== undefined
+      ? datosNuevos.serial.trim()
+      : actual.serial;
+
+    const catalogoMatch = clasificacionFinal
+      ? await db.get('SELECT codigo FROM catalogo_sudebip WHERE codigo = ?', [clasificacionFinal.trim()])
+      : null;
+    const codigosValidos = new Set(catalogoMatch ? [catalogoMatch.codigo.trim()] : []);
+    const nuevasInconsistencias = evaluarInconsistenciasBien(
+      { clasificacion_sudebip: clasificacionFinal, serial: serialFinal },
+      codigosValidos
+    );
+    const inconsistenciasActuales = actual.inconsistencias && actual.inconsistencias !== '[]'
+      ? actual.inconsistencias
+      : null;
+    const cambioInconsistencias = nuevasInconsistencias !== inconsistenciasActuales;
+
+    if (cambiosTexto.length === 0 && !cambioInconsistencias) {
       return res.json({ mensaje: 'No se detectaron modificaciones en el bien.' });
+    }
+
+    if (cambiosTexto.length === 0 && cambioInconsistencias) {
+      await db.run(
+        'UPDATE bienes SET inconsistencias = ?, actualizado_en = CURRENT_TIMESTAMP WHERE id = ?',
+        [nuevasInconsistencias, id]
+      );
+      return res.json({
+        mensaje: 'Alertas de inconsistencia actualizadas.',
+        cambios: { inconsistencias: { anterior: inconsistenciasActuales, nuevo: nuevasInconsistencias } }
+      });
     }
 
     let tipoEvento = 'EDICION';
@@ -773,17 +805,18 @@ async function actualizarBien(req, res) {
         observaciones = ?,
         codigo_qr = ?,
         es_periferico = ?,
+        inconsistencias = ?,
         actualizado_en = CURRENT_TIMESTAMP
        WHERE id = ?`,
       [
         datosNuevos.bien_publico !== undefined ? datosNuevos.bien_publico.trim() : actual.bien_publico,
         datosNuevos.descripcion !== undefined ? datosNuevos.descripcion.trim() : actual.descripcion,
-        datosNuevos.clasificacion_sudebip !== undefined ? datosNuevos.clasificacion_sudebip.trim() : actual.clasificacion_sudebip,
+        clasificacionFinal,
         datosNuevos.categoria_general || null,
         datosNuevos.subcategoria || null,
         datosNuevos.marca !== undefined ? datosNuevos.marca.trim() : actual.marca,
         datosNuevos.modelo !== undefined ? datosNuevos.modelo.trim() : actual.modelo,
-        datosNuevos.serial !== undefined ? datosNuevos.serial.trim() : actual.serial,
+        serialFinal,
         datosNuevos.color !== undefined ? datosNuevos.color.trim() : actual.color,
         datosNuevos.costo !== undefined ? parseFloat(datosNuevos.costo) : actual.costo,
         datosNuevos.estado !== undefined ? datosNuevos.estado : actual.estado,
@@ -792,6 +825,7 @@ async function actualizarBien(req, res) {
         datosNuevos.observaciones !== undefined ? datosNuevos.observaciones.trim() : actual.observaciones,
         datosNuevos.codigo_qr !== undefined ? (datosNuevos.codigo_qr ? datosNuevos.codigo_qr.trim() : null) : actual.codigo_qr,
         datosNuevos.es_periferico !== undefined ? (datosNuevos.es_periferico ? 1 : 0) : actual.es_periferico,
+        nuevasInconsistencias,
         id
       ]
     );
