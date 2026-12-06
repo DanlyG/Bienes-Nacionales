@@ -151,8 +151,8 @@ function detectarColumnaEspecificaX(paginasRestantes) {
   }
   if (xEsp.length === 0) return null;
   xEsp.sort((a, b) => a - b);
-  // Percentil 10 para evitar algún outlier aislado, con margen de -6pt
-  return xEsp[Math.floor(xEsp.length * 0.1)] - 6;
+  // Usar el mínimo real con margen de -4pt para no excluir páginas con margen ligeramente distinto
+  return xEsp[0] - 4;
 }
 
 /**
@@ -326,9 +326,10 @@ function procesarEstructuraPorFases(paginasRawItems) {
   for (let pIdx = 1; pIdx < paginasRawItems.length; pIdx++) {
     const pag = paginasRawItems[pIdx];
 
-    if (colEspX !== null) {
-      const rawIzq = pag.items.filter(it => it.x < colEspX);
-      const rawDer = pag.items.filter(it => it.x >= colEspX);
+    const colEspXPagina = detectarColumnaEspecificaX([pag]) ?? colEspX;
+    if (colEspXPagina !== null) {
+      const rawIzq = pag.items.filter(it => it.x < colEspXPagina);
+      const rawDer = pag.items.filter(it => it.x >= colEspXPagina);
 
       const lineasIzq = agruparEnLineasPorCoordenadas(rawIzq);
       const lineasDer = agruparEnLineasPorCoordenadas(rawDer);
@@ -340,7 +341,18 @@ function procesarEstructuraPorFases(paginasRawItems) {
         const m = l.texto.match(REGEX_CODIGO_INICIO);
         if (m) {
           const codigo = normalizarCodigoCapturado(m);
-          const descripcion = normalizarTexto(m[6] || '');
+          let restoTexto = m[6] || '';
+          // Si pdf.js fusionó la columna izquierda y derecha en un mismo ítem de texto, separar el código específico derecho
+          const matchEmbebido = restoTexto.match(/^(.*?)\s+(\d{5})\s*[-–—]\s*(\d{4})\s*(.*)$/);
+          if (matchEmbebido) {
+            restoTexto = matchEmbebido[1] || '';
+            const codDer = `${matchEmbebido[2]}-${matchEmbebido[3]}`;
+            const descDer = normalizarTexto(matchEmbebido[4] || '');
+            if (!codDer.endsWith('-0000')) {
+              listaEspecificas.push({ codigo: codDer, descripcion: descDer, pagina: pag.pagina, advertencia: null });
+            }
+          }
+          const descripcion = normalizarTexto(restoTexto);
           if (maestroPorCodigo.has(codigo)) {
             // Ya existe desde Página 1 (o página anterior): solo usar como contexto, NO duplicar
             ultimoIzq = null;
@@ -350,6 +362,9 @@ function procesarEstructuraPorFases(paginasRawItems) {
             maestroPorCodigo.set(codigo, nuevo);
             ultimoIzq = nuevo;
           } else {
+            // Si un código específico cayó en la columna izquierda, no descartarlo silenciosamente
+            const esp = { codigo, descripcion, pagina: pag.pagina, advertencia: null };
+            listaEspecificas.push(esp);
             ultimoIzq = null;
           }
         } else if (esRuido(l.texto)) {
