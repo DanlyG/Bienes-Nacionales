@@ -704,6 +704,96 @@ async function generarHojaImpresion(req, res) {
   }
 }
 
+/**
+ * POST /api/qr/eliminar
+ * Elimina uno o varios códigos QR del catálogo.
+ * Si alguno ya estaba asignado a un bien, desvincula el QR de dicho bien
+ * (dejando el bien en el inventario sin código QR) y registra el evento en historial.
+ */
+async function eliminarQr(req, res) {
+  try {
+    const rawCodigos = Array.isArray(req.body && req.body.codigos)
+      ? req.body.codigos
+      : (req.body && req.body.codigo ? [req.body.codigo] : []);
+
+    const codigos = Array.from(new Set(
+      rawCodigos
+        .map(c => String(c || '').trim().toUpperCase())
+        .filter(Boolean)
+    ));
+
+    if (codigos.length === 0) {
+      return res.status(400).json({
+        error: 'Sin códigos',
+        mensaje: 'Debe indicar al menos un código QR para eliminar.'
+      });
+    }
+
+    let eliminados = 0;
+    let desvinculados = 0;
+    const usuarioNombre = (req.user && req.user.nombre) || 'Sistema';
+    const usuarioId = (req.user && req.user.id) || null;
+    const usuarioRol = (req.user && req.user.rol) || 'administrador';
+
+    for (const codigo of codigos) {
+      const qrNorm = formatearCodigoQrFlexible(codigo);
+      const variantes = Array.from(new Set([codigo, qrNorm].filter(Boolean)));
+
+      // Desvincular cualquier bien que tenga este código QR asignado
+      for (const variante of variantes) {
+        const bienesVinculados = await db.query(
+          'SELECT id, bien_publico, codigo_qr FROM bienes WHERE UPPER(TRIM(codigo_qr)) = ?',
+          [variante]
+        );
+
+        for (const bien of bienesVinculados) {
+          await db.run(
+            'UPDATE bienes SET codigo_qr = NULL, actualizado_en = CURRENT_TIMESTAMP WHERE id = ?',
+            [bien.id]
+          );
+          desvinculados++;
+
+          await db.run(
+            `INSERT INTO historial_bienes (
+              bien_id, bien_publico, tipo_evento, descripcion_cambio,
+              detalles_json, usuario_id, usuario_nombre, usuario_rol
+            ) VALUES (?, ?, 'EDICION', ?, ?, ?, ?, ?)`,
+            [
+              bien.id,
+              bien.bien_publico,
+              `Se eliminó el código QR [${bien.codigo_qr || variante}] del catálogo y se perdió la vinculación con este bien`,
+              JSON.stringify({ codigo_qr_anterior: bien.codigo_qr || variante, codigo_qr_nuevo: null }),
+              usuarioId,
+              usuarioNombre,
+              usuarioRol
+            ]
+          );
+        }
+      }
+
+      // Eliminar del catálogo codigos_qr
+      const placeholders = variantes.map(() => '?').join(', ');
+      const delRes = await db.run(
+        `DELETE FROM codigos_qr WHERE UPPER(TRIM(codigo)) IN (${placeholders})`,
+        variantes
+      );
+      eliminados += delRes.rowsAffected || 0;
+    }
+
+    return res.json({
+      success: true,
+      eliminados,
+      desvinculados,
+      mensaje: desvinculados > 0
+        ? `Se eliminaron ${eliminados} código(s) QR y se perdió la vinculación en ${desvinculados} bien(es).`
+        : `Se eliminaron ${eliminados} código(s) QR del catálogo.`
+    });
+  } catch (error) {
+    console.error('[QR] Error al eliminar códigos QR:', error);
+    return res.status(500).json({ error: 'Error al eliminar códigos QR: ' + error.message });
+  }
+}
+
 module.exports = {
   obtenerEstadoYProximo,
   generarLote,
@@ -711,5 +801,6 @@ module.exports = {
   consultarQrParaReimpresion,
   vincularQr,
   generarHojaImpresion,
+  eliminarQr,
   formatearCodigoQrFlexible
 };

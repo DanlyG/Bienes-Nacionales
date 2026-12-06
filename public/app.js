@@ -3382,6 +3382,9 @@ function renderizarFilasTablaQr(items) {
               <i class="fa-solid fa-print"></i> Reimprimir
             </button>
             ${btnVerOAsignar}
+            <button type="button" onclick="eliminarQrConDobleConfirmacion(['${item.codigo}'])" class="py-1 px-2.5 bg-red-50 hover:bg-red-100 text-red-700 font-bold rounded-lg border border-red-200 transition text-[11px] flex items-center gap-1 shadow-2xs" title="Eliminar este código QR">
+              <i class="fa-solid fa-trash-can"></i> Borrar
+            </button>
           </div>
         </td>
       `;
@@ -3421,6 +3424,9 @@ function renderizarFilasTablaQr(items) {
             <i class="fa-solid fa-print"></i> Reimprimir
           </button>
           ${btnVerOAsignarMovil}
+          <button type="button" onclick="eliminarQrConDobleConfirmacion(['${item.codigo}'])" class="py-1.5 px-2.5 bg-red-50 hover:bg-red-100 text-red-700 font-bold rounded-xl border border-red-200 transition text-[11px] flex items-center justify-center gap-1" title="Eliminar código QR">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
         </div>
       `;
       cardsMovil.appendChild(card);
@@ -3524,6 +3530,80 @@ function reimprimirSeleccionadosQr() {
     return;
   }
   abrirVentanaImpresionQr(`codigos=${encodeURIComponent(codigos.join(','))}&reimpresion=1`);
+}
+
+/**
+ * Elimina los códigos QR seleccionados mediante checkboxes con doble confirmación
+ */
+function eliminarSeleccionadosQr() {
+  const codigos = Array.from(state.qrSeleccionadosParaReimprimir);
+  if (codigos.length === 0) {
+    mostrarError('Selección Vacía', 'Seleccione al menos un código QR para borrar.');
+    return;
+  }
+  eliminarQrConDobleConfirmacion(codigos);
+}
+
+/**
+ * Ejecuta la eliminación de uno o varios códigos QR con doble confirmación explícita,
+ * advirtiendo que si el QR ya está asignado a un bien, se perderá dicha vinculación.
+ */
+async function eliminarQrConDobleConfirmacion(codigos) {
+  if (!Array.isArray(codigos) || codigos.length === 0) return;
+
+  const listaItems = state.qrListadoActual || [];
+  const asignados = codigos.filter((cod) => {
+    const encontrado = listaItems.find((it) => it.codigo === cod);
+    return encontrado && encontrado.estado === 'ASIGNADO';
+  });
+
+  const resumenCodigos = codigos.length === 1
+    ? codigos[0]
+    : `${codigos.length} códigos QR (${codigos.slice(0, 4).join(', ')}${codigos.length > 4 ? '...' : ''})`;
+
+  // Primera confirmación: advertencia sobre pérdida de vinculación
+  const avisoVinculacion = asignados.length > 0
+    ? `⚠️ ATENCIÓN: ${asignados.length === 1 ? 'Este código QR ya está ASIGNADO' : `${asignados.length} de estos códigos ya están ASIGNADOS`} a un bien. Si lo borras, se perderá la vinculación con el bien (el bien permanecerá en el inventario, pero sin QR).`
+    : '⚠️ ADVERTENCIA: Si alguno de estos códigos QR ya está asignado a un bien y se borra, se perderá la vinculación con dicho bien.';
+
+  const paso1 = await mostrarConfirmacion(
+    `¿Borrar ${resumenCodigos}?`,
+    `${avisoVinculacion}\n\n¿Deseas continuar con la eliminación?`,
+    null,
+    'Sí, continuar',
+    true
+  );
+  if (!paso1) return;
+
+  // Segunda confirmación: confirmación definitiva
+  const paso2 = await mostrarConfirmacion(
+    'Confirmación Final (2 de 2)',
+    `Esta acción NO se puede deshacer. Confirma nuevamente que deseas borrar permanentemente ${resumenCodigos} y perder cualquier vinculación existente con bienes.`,
+    null,
+    'Borrar definitivamente',
+    true
+  );
+  if (!paso2) return;
+
+  try {
+    const res = await apiFetch('/api/qr/eliminar', {
+      method: 'POST',
+      body: JSON.stringify({ codigos })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      mostrarError('No se pudo borrar', data.mensaje || data.error || 'Error al eliminar código(s) QR.');
+      return;
+    }
+
+    codigos.forEach((c) => state.qrSeleccionadosParaReimprimir.delete(c));
+    mostrarExito('QR Eliminado', data.mensaje || 'Código(s) QR eliminado(s) correctamente.');
+    await cargarEstadoQr();
+    await cargarListadoQr();
+  } catch (err) {
+    console.error('[QR] Error al eliminar:', err);
+    mostrarError('Error de conexión', 'No se pudo completar la eliminación de los códigos QR.');
+  }
 }
 
 // ==============================================================================

@@ -910,12 +910,15 @@
                 <i class="fa-solid fa-circle-check text-blue-600"></i>
                 <span id="count-qr-seleccionados">0</span> código(s) seleccionado(s)
               </span>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <button type="button" onclick="deseleccionarTodosQr()" class="py-1 px-2.5 text-slate-600 hover:text-slate-900 font-semibold rounded-lg hover:bg-blue-100/70 transition">
                   Deseleccionar
                 </button>
                 <button type="button" onclick="reimprimirSeleccionadosQr()" class="py-1.5 px-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-xs transition flex items-center gap-1.5">
                   <i class="fa-solid fa-print"></i> Reimprimir Seleccionados
+                </button>
+                <button type="button" onclick="eliminarSeleccionadosQr()" class="py-1.5 px-3 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl shadow-xs transition flex items-center gap-1.5">
+                  <i class="fa-solid fa-trash-can"></i> Borrar Seleccionados
                 </button>
               </div>
             </div>

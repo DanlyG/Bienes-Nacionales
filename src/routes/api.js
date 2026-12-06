@@ -116,6 +116,7 @@ router.post('/qr/generar', verificarAutenticacion, qrController.generarLote);
 router.get('/qr/listar', verificarAutenticacion, qrController.listarQr);
 router.get('/qr/consultar', verificarAutenticacion, qrController.consultarQrParaReimpresion);
 router.post('/qr/vincular', verificarAutenticacion, qrController.vincularQr);
+router.post('/qr/eliminar', verificarAutenticacion, qrController.eliminarQr);
 router.get('/qr/imprimir-hoja', verificarAutenticacion, qrController.generarHojaImpresion);
 
 // ==============================================================================
