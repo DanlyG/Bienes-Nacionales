@@ -346,42 +346,42 @@
               </span>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
               <!-- Tarjeta 1: Total Bienes Activos -->
               <button onclick="filtrarInventarioPorEstado('TODOS')"
-                class="bg-white p-4 sm:p-5 min-h-[96px] sm:min-h-0 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between hover:border-orange-400 hover:shadow-md transition text-left w-full group cursor-pointer">
+                class="bg-white p-3.5 sm:p-5 min-h-[82px] sm:min-h-0 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between hover:border-orange-400 hover:shadow-md transition text-left w-full group cursor-pointer">
                 <div class="min-w-0 flex-1 pr-2">
-                  <p class="text-xs font-bold text-slate-500 uppercase tracking-wider group-hover:text-orange-600 transition truncate">Total de Bienes</p>
-                  <h3 id="stat-total-activos" class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">0</h3>
-                  <p class="text-[11px] text-slate-400 mt-0.5 truncate">Ver inventario completo →</p>
+                  <p class="text-[11px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider group-hover:text-orange-600 transition truncate">Total de Bienes</p>
+                  <h3 id="stat-total-activos" class="text-2xl sm:text-3xl font-black text-slate-900 mt-0.5 sm:mt-1">0</h3>
+                  <p class="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 truncate">Ver inventario completo →</p>
                 </div>
-                <div class="w-12 h-12 bg-orange-100 rounded-2xl flex items-center justify-center text-orange-600 text-xl group-hover:scale-110 transition flex-shrink-0">
+                <div class="w-11 h-11 sm:w-12 sm:h-12 bg-orange-100 rounded-2xl flex items-center justify-center text-orange-600 text-lg sm:text-xl group-hover:scale-110 transition flex-shrink-0">
                   <i class="fa-solid fa-boxes-stacked"></i>
                 </div>
               </button>
 
               <!-- Tarjeta 2: Total OPERATIVOS -->
               <button onclick="filtrarInventarioPorEstado('OPERATIVO')"
-                class="bg-white p-4 sm:p-5 min-h-[96px] sm:min-h-0 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between hover:border-emerald-400 hover:shadow-md transition text-left w-full group cursor-pointer">
+                class="bg-white p-3.5 sm:p-5 min-h-[82px] sm:min-h-0 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between hover:border-emerald-400 hover:shadow-md transition text-left w-full group cursor-pointer">
                 <div class="min-w-0 flex-1 pr-2">
-                  <p class="text-xs font-bold text-emerald-600 uppercase tracking-wider truncate">Total Operativos</p>
-                  <h3 id="stat-total-operativos" class="text-2xl sm:text-3xl font-black text-emerald-600 mt-1">0</h3>
-                  <p class="text-[11px] text-slate-400 mt-0.5 truncate">Ver solo operativos →</p>
+                  <p class="text-[11px] sm:text-xs font-bold text-emerald-600 uppercase tracking-wider truncate">Total Operativos</p>
+                  <h3 id="stat-total-operativos" class="text-2xl sm:text-3xl font-black text-emerald-600 mt-0.5 sm:mt-1">0</h3>
+                  <p class="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 truncate">Ver solo operativos →</p>
                 </div>
-                <div class="w-12 h-12 bg-emerald-100 rounded-2xl flex items-center justify-center text-emerald-600 text-xl group-hover:scale-110 transition flex-shrink-0">
+                <div class="w-11 h-11 sm:w-12 sm:h-12 bg-emerald-100 rounded-2xl flex items-center justify-center text-emerald-600 text-lg sm:text-xl group-hover:scale-110 transition flex-shrink-0">
                   <i class="fa-solid fa-circle-check"></i>
                 </div>
               </button>
 
               <!-- Tarjeta 3: Total INOPERATIVOS (No Operativos) -->
               <button onclick="filtrarInventarioPorEstado('INOPERATIVO')"
-                class="bg-white p-4 sm:p-5 min-h-[96px] sm:min-h-0 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between hover:border-amber-400 hover:shadow-md transition text-left w-full group cursor-pointer">
+                class="bg-white p-3.5 sm:p-5 min-h-[82px] sm:min-h-0 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between hover:border-amber-400 hover:shadow-md transition text-left w-full group cursor-pointer">
                 <div class="min-w-0 flex-1 pr-2">
-                  <p class="text-xs font-bold text-amber-600 uppercase tracking-wider truncate">Total No Operativos</p>
-                  <h3 id="stat-total-inoperativos" class="text-2xl sm:text-3xl font-black text-amber-600 mt-1">0</h3>
-                  <p class="text-[11px] text-slate-400 mt-0.5 truncate">Ver solo inoperativos →</p>
+                  <p class="text-[11px] sm:text-xs font-bold text-amber-600 uppercase tracking-wider truncate">Total No Operativos</p>
+                  <h3 id="stat-total-inoperativos" class="text-2xl sm:text-3xl font-black text-amber-600 mt-0.5 sm:mt-1">0</h3>
+                  <p class="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 truncate">Ver solo inoperativos →</p>
                 </div>
-                <div class="w-12 h-12 bg-amber-100 rounded-2xl flex items-center justify-center text-amber-600 text-xl group-hover:scale-110 transition flex-shrink-0">
+                <div class="w-11 h-11 sm:w-12 sm:h-12 bg-amber-100 rounded-2xl flex items-center justify-center text-amber-600 text-lg sm:text-xl group-hover:scale-110 transition flex-shrink-0">
                   <i class="fa-solid fa-triangle-exclamation"></i>
                 </div>
               </button>
@@ -401,57 +401,57 @@
 
             <div id="grid-acciones-rapidas" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3">
               <!-- Tarjeta 1: Escáner de Códigos de Barras -->
-              <button onclick="navegarA('qr')" class="bg-gradient-to-br from-orange-500 to-orange-600 text-white p-3.5 sm:p-4 rounded-2xl shadow-md hover:shadow-lg transition text-left flex flex-col justify-between h-28 group">
-                <div class="w-8 h-8 bg-white/20 rounded-xl flex items-center justify-center text-base">
+              <button onclick="navegarA('qr')" class="bg-gradient-to-br from-orange-500 to-orange-600 text-white p-3 sm:p-4 rounded-2xl shadow-md hover:shadow-lg transition text-left flex flex-col justify-between h-24 sm:h-28 group">
+                <div class="w-7 h-7 sm:w-8 sm:h-8 bg-white/20 rounded-xl flex items-center justify-center text-sm sm:text-base">
                   <i class="fa-solid fa-barcode"></i>
                 </div>
                 <div>
-                  <span class="text-[11px] text-orange-100 font-medium block leading-tight">Cámara Móvil</span>
-                  <p class="text-sm font-bold leading-tight">Escanear</p>
+                  <span class="text-[10px] sm:text-[11px] text-orange-100 font-medium block leading-tight">Cámara Móvil</span>
+                  <p class="text-xs sm:text-sm font-bold leading-tight">Escanear</p>
                 </div>
               </button>
 
               <!-- Tarjeta 2: Buscar Bien -->
-              <button onclick="abrirModalBuscarBienEstetico()" class="bg-white border border-slate-200 text-slate-800 p-3.5 sm:p-4 rounded-2xl shadow-xs hover:border-orange-500 transition text-left flex flex-col justify-between h-28 group">
-                <div class="w-8 h-8 bg-orange-50 rounded-xl flex items-center justify-center text-orange-600 text-base">
+              <button onclick="abrirModalBuscarBienEstetico()" class="bg-white border border-slate-200 text-slate-800 p-3 sm:p-4 rounded-2xl shadow-xs hover:border-orange-500 transition text-left flex flex-col justify-between h-24 sm:h-28 group">
+                <div class="w-7 h-7 sm:w-8 sm:h-8 bg-orange-50 rounded-xl flex items-center justify-center text-orange-600 text-sm sm:text-base">
                   <i class="fa-solid fa-magnifying-glass"></i>
                 </div>
                 <div>
-                  <span class="text-[11px] text-slate-500 font-medium block leading-tight">Búsqueda Directa</span>
-                  <p class="text-sm font-bold text-slate-900 leading-tight">Buscar Bien</p>
+                  <span class="text-[10px] sm:text-[11px] text-slate-500 font-medium block leading-tight">Búsqueda Directa</span>
+                  <p class="text-xs sm:text-sm font-bold text-slate-900 leading-tight">Buscar Bien</p>
                 </div>
               </button>
 
               <!-- Tarjeta 3: Nuevo Bien -->
-              <button onclick="abrirModalNuevoBien()" class="bg-white border border-slate-200 text-slate-800 p-3.5 sm:p-4 rounded-2xl shadow-xs hover:border-purple-500 transition text-left flex flex-col justify-between h-28 group">
-                <div class="w-8 h-8 bg-purple-50 rounded-xl flex items-center justify-center text-purple-600 text-base">
+              <button onclick="abrirModalNuevoBien()" class="bg-white border border-slate-200 text-slate-800 p-3 sm:p-4 rounded-2xl shadow-xs hover:border-purple-500 transition text-left flex flex-col justify-between h-24 sm:h-28 group">
+                <div class="w-7 h-7 sm:w-8 sm:h-8 bg-purple-50 rounded-xl flex items-center justify-center text-purple-600 text-sm sm:text-base">
                   <i class="fa-solid fa-plus"></i>
                 </div>
                 <div>
-                  <span class="text-[11px] text-slate-500 font-medium block leading-tight">Alta Manual</span>
-                  <p class="text-sm font-bold text-slate-900 leading-tight">Nuevo Bien</p>
+                  <span class="text-[10px] sm:text-[11px] text-slate-500 font-medium block leading-tight">Alta Manual</span>
+                  <p class="text-xs sm:text-sm font-bold text-slate-900 leading-tight">Nuevo Bien</p>
                 </div>
               </button>
 
               <!-- Tarjeta 4: Ver Base de Datos -->
-              <button onclick="navegarA('inventario')" class="bg-white border border-slate-200 text-slate-800 p-3.5 sm:p-4 rounded-2xl shadow-xs hover:border-slate-400 transition text-left flex flex-col justify-between h-28 group">
-                <div class="w-8 h-8 bg-slate-100 rounded-xl flex items-center justify-center text-slate-700 text-base">
+              <button onclick="navegarA('inventario')" class="bg-white border border-slate-200 text-slate-800 p-3 sm:p-4 rounded-2xl shadow-xs hover:border-slate-400 transition text-left flex flex-col justify-between h-24 sm:h-28 group">
+                <div class="w-7 h-7 sm:w-8 sm:h-8 bg-slate-100 rounded-xl flex items-center justify-center text-slate-700 text-sm sm:text-base">
                   <i class="fa-solid fa-table-list"></i>
                 </div>
                 <div>
-                  <span class="text-[11px] text-slate-500 font-medium block leading-tight">Inventario Completo</span>
-                  <p class="text-sm font-bold text-slate-900 leading-tight">Ver Base de Datos</p>
+                  <span class="text-[10px] sm:text-[11px] text-slate-500 font-medium block leading-tight">Inventario Completo</span>
+                  <p class="text-xs sm:text-sm font-bold text-slate-900 leading-tight">Ver Base de Datos</p>
                 </div>
               </button>
 
               <!-- Tarjeta 5: Traslado por Lote (solo visible para Administrador y Root) -->
-              <button onclick="navegarA('traslado')" class="admin-only hidden col-span-2 sm:col-span-1 bg-white border border-slate-200 text-slate-800 p-3.5 sm:p-4 rounded-2xl shadow-xs hover:border-purple-400 transition text-left flex flex-row sm:flex-col items-center sm:items-start justify-start sm:justify-between gap-3 sm:gap-0 h-[72px] sm:h-28 group">
-                <div class="w-8 h-8 bg-purple-50 rounded-xl flex items-center justify-center text-purple-600 text-base shrink-0">
+              <button onclick="navegarA('traslado')" class="admin-only hidden col-span-2 sm:col-span-1 bg-white border border-slate-200 text-slate-800 p-3 sm:p-4 rounded-2xl shadow-xs hover:border-purple-400 transition text-left flex flex-row sm:flex-col items-center sm:items-start justify-start sm:justify-between gap-2.5 sm:gap-0 h-16 sm:h-28 group">
+                <div class="w-7 h-7 sm:w-8 sm:h-8 bg-purple-50 rounded-xl flex items-center justify-center text-purple-600 text-sm sm:text-base shrink-0">
                   <i class="fa-solid fa-truck-ramp-box"></i>
                 </div>
                 <div class="min-w-0">
-                  <span class="text-[11px] text-slate-500 font-medium block leading-tight">Reubicación Masiva</span>
-                  <p class="text-sm font-bold text-slate-900 leading-tight">Traslado por Lote</p>
+                  <span class="text-[10px] sm:text-[11px] text-slate-500 font-medium block leading-tight">Reubicación Masiva</span>
+                  <p class="text-xs sm:text-sm font-bold text-slate-900 leading-tight">Traslado por Lote</p>
                 </div>
               </button>
             </div>
