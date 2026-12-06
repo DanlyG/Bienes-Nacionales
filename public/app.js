@@ -4272,6 +4272,7 @@ async function guardarMaestroPlantilla() {
 function abrirModalConfiguracion() {
   const modal = document.getElementById('modal-configuracion');
   if (modal) modal.classList.remove('hidden');
+  cargarResumenCatalogoConfig();
 }
 
 /**
@@ -4280,6 +4281,288 @@ function abrirModalConfiguracion() {
 function cerrarModalConfiguracion() {
   const modal = document.getElementById('modal-configuracion');
   if (modal) modal.classList.add('hidden');
+}
+
+// ==============================================================================
+// 14.3 GESTIÓN DINÁMICA DEL CATÁLOGO DE BIENES (PDF + MANUAL)
+// ==============================================================================
+
+async function cargarResumenCatalogoConfig() {
+  try {
+    const res = await apiFetch('/api/catalogo/resumen');
+    if (!res.ok) return;
+    const data = await res.json();
+
+    const elGen = document.getElementById('cat-stat-generales');
+    const elSub = document.getElementById('cat-stat-subcategorias');
+    const elEsp = document.getElementById('cat-stat-especificas');
+    const elUlt = document.getElementById('cat-stat-ultima-carga');
+
+    if (elGen) elGen.textContent = data.generales ?? 0;
+    if (elSub) elSub.textContent = data.subcategorias ?? 0;
+    if (elEsp) elEsp.textContent = data.especificas ?? 0;
+
+    if (elUlt) {
+      if (data.ultima_carga && data.ultima_carga.nombre_archivo) {
+        const fecha = data.ultima_carga.actualizado_en
+          ? new Date(data.ultima_carga.actualizado_en).toLocaleString('es-VE')
+          : '';
+        elUlt.textContent = `Última carga: ${data.ultima_carga.nombre_archivo} (${data.ultima_carga.modo_importacion}) · ${fecha}`;
+      } else {
+        elUlt.textContent = `Catálogo activo: ${data.total ?? 0} clasificaciones registradas`;
+      }
+    }
+  } catch (err) {
+    console.warn('[CATALOGO] Error al cargar resumen:', err.message);
+  }
+}
+
+function toggleVistaPreviaCatalogo() {
+  const panel = document.getElementById('panel-catalogo-preview');
+  if (!panel) return;
+  panel.classList.toggle('hidden');
+  if (!panel.classList.contains('hidden')) {
+    filtrarVistaPreviaCatalogo();
+  }
+}
+
+function filtrarVistaPreviaCatalogo() {
+  const input = document.getElementById('input-buscar-catalogo-preview');
+  const cont = document.getElementById('lista-catalogo-preview');
+  if (!cont) return;
+
+  const q = (input ? input.value : '').trim().toLowerCase();
+  const lista = (state.catalogoClasificacion || []).filter((item) => {
+    if (!q) return true;
+    return (
+      String(item.codigo || '').toLowerCase().includes(q) ||
+      String(item.descripcion || '').toLowerCase().includes(q)
+    );
+  });
+
+  if (lista.length === 0) {
+    cont.innerHTML = '<p class="text-slate-400 text-center py-3">Sin resultados en el catálogo.</p>';
+    return;
+  }
+
+  cont.innerHTML = lista.slice(0, 80).map((item) => {
+    const esGen = item.nivel === 'general';
+    const badge = esGen
+      ? '<span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-700 text-[9px] font-bold">GENERAL</span>'
+      : '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[9px] font-semibold">SUB</span>';
+    return `
+      <div class="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200/80">
+        <div class="min-w-0 flex-1">
+          <span class="font-mono font-bold text-slate-800 mr-1.5">${escapeHtml(item.codigo)}</span>
+          <span class="text-slate-600 truncate">${escapeHtml(item.descripcion)}</span>
+        </div>
+        ${badge}
+      </div>
+    `;
+  }).join('') + (lista.length > 80 ? `<p class="text-[10px] text-slate-400 text-center pt-1">Mostrando 80 de ${lista.length} coincidencias. Use el buscador para filtrar.</p>` : '');
+}
+
+function abrirModalCatalogoPdf() {
+  const modal = document.getElementById('modal-catalogo-pdf');
+  const form = document.getElementById('form-catalogo-pdf');
+  const resBox = document.getElementById('resultado-catalogo-pdf');
+  if (form) form.reset();
+  if (resBox) {
+    resBox.classList.add('hidden');
+    resBox.innerHTML = '';
+  }
+  if (modal) modal.classList.remove('hidden');
+}
+
+function cerrarModalCatalogoPdf() {
+  const modal = document.getElementById('modal-catalogo-pdf');
+  if (modal) modal.classList.add('hidden');
+}
+
+async function ejecutarImportacionCatalogoPdf(e) {
+  e.preventDefault();
+  const inputFile = document.getElementById('input-archivo-catalogo-pdf');
+  const modoRadio = document.querySelector('input[name="modo-catalogo-pdf"]:checked');
+  const btn = document.getElementById('btn-submit-catalogo-pdf');
+  const resBox = document.getElementById('resultado-catalogo-pdf');
+
+  if (!inputFile || !inputFile.files || !inputFile.files[0]) {
+    mostrarError('Archivo requerido', 'Seleccione un archivo PDF para importar.');
+    return;
+  }
+
+  const archivo = inputFile.files[0];
+  const modo = modoRadio ? modoRadio.value : 'actualizar';
+
+  if (modo === 'reemplazar') {
+    const confirmado = await mostrarConfirmacion(
+      '¿Reemplazar todo el catálogo?',
+      'Se eliminará el catálogo actual de la base de datos (incluyendo ítems manuales) y se cargará únicamente el contenido de este PDF. ¿Deseas continuar?',
+      null,
+      'Sí, reemplazar catálogo',
+      true
+    );
+    if (!confirmado) return;
+  }
+
+  const formData = new FormData();
+  formData.append('archivo', archivo);
+  formData.append('modo', modo);
+
+  const textoOriginal = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Procesando PDF...';
+  }
+
+  try {
+    const res = await apiFetch('/api/catalogo/importar-pdf', {
+      method: 'POST',
+      body: formData
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      if (resBox) {
+        resBox.className = 'p-3 rounded-2xl border border-red-200 bg-red-50 text-red-700 text-xs';
+        resBox.innerHTML = `<strong>Error:</strong> ${escapeHtml(data.mensaje || data.error || 'No se pudo procesar el PDF.')}`;
+        resBox.classList.remove('hidden');
+      }
+      return;
+    }
+
+    const r = data.resumen || {};
+    if (resBox) {
+      resBox.className = 'p-3 rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs space-y-1';
+      resBox.innerHTML = `
+        <p class="font-bold"><i class="fa-solid fa-circle-check mr-1"></i> ${escapeHtml(data.mensaje)}</p>
+        <p class="text-[11px]">Extraídos: <strong>${r.total_extraidos || 0}</strong> · Añadidos: <strong>${r.anadidos || 0}</strong> · Actualizados: <strong>${r.actualizados || 0}</strong> · Conservados: <strong>${r.conservados || 0}</strong></p>
+      `;
+      resBox.classList.remove('hidden');
+    }
+
+    await cargarCatalogoClasificacion();
+    await cargarResumenCatalogoConfig();
+    mostrarNotificacionFlotante('Catálogo de bienes actualizado correctamente.', 'success');
+  } catch (err) {
+    console.error('[CATALOGO PDF]', err);
+    mostrarError('Error de conexión', 'No se pudo subir o procesar el PDF.');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = textoOriginal;
+    }
+  }
+}
+
+function abrirModalCatalogoManual() {
+  const modal = document.getElementById('modal-catalogo-manual');
+  const form = document.getElementById('form-catalogo-manual');
+  const selGen = document.getElementById('manual-cat-general');
+  if (form) form.reset();
+
+  if (selGen) {
+    const generales = (state.catalogoClasificacion || []).filter(c => c.nivel === 'general');
+    selGen.innerHTML = '<option value="">-- Seleccione Categoría General --</option>';
+    generales.forEach((g) => {
+      const opt = document.createElement('option');
+      opt.value = g.codigo;
+      opt.textContent = `${g.codigo} — ${g.descripcion}`;
+      selGen.appendChild(opt);
+    });
+  }
+
+  toggleNivelManualCatalogo();
+  actualizarSubcategoriasPadreManual();
+  if (modal) modal.classList.remove('hidden');
+}
+
+function cerrarModalCatalogoManual() {
+  const modal = document.getElementById('modal-catalogo-manual');
+  if (modal) modal.classList.add('hidden');
+}
+
+function toggleNivelManualCatalogo() {
+  const nivel = document.getElementById('manual-cat-nivel')?.value || 'subcategoria';
+  const grupoPadres = document.getElementById('grupo-manual-padres');
+  if (grupoPadres) {
+    if (nivel === 'general') grupoPadres.classList.add('hidden');
+    else grupoPadres.classList.remove('hidden');
+  }
+}
+
+function actualizarSubcategoriasPadreManual() {
+  const catCodigo = document.getElementById('manual-cat-general')?.value || '';
+  const selSub = document.getElementById('manual-cat-subcategoria');
+  if (!selSub) return;
+
+  selSub.innerHTML = '<option value="">-- Directo bajo la Categoría General --</option>';
+  if (!catCodigo) return;
+
+  const pref2 = catCodigo.split('-')[0].substring(0, 2);
+  const grupos = (state.catalogoClasificacion || []).filter(c =>
+    c.nivel === 'subcategoria' &&
+    c.codigo.endsWith('-0000') &&
+    (c.codigo_padre === catCodigo || c.codigo.startsWith(pref2))
+  );
+
+  grupos.forEach((gr) => {
+    const opt = document.createElement('option');
+    opt.value = gr.codigo;
+    opt.textContent = `${gr.codigo} — ${gr.descripcion}`;
+    selSub.appendChild(opt);
+  });
+}
+
+async function guardarItemManualCatalogo(e) {
+  e.preventDefault();
+  const nivel = document.getElementById('manual-cat-nivel')?.value || 'subcategoria';
+  const codigo_general = document.getElementById('manual-cat-general')?.value || '';
+  const codigo_subcategoria = document.getElementById('manual-cat-subcategoria')?.value || '';
+  const codigo = document.getElementById('manual-cat-codigo')?.value.trim() || '';
+  const descripcion = document.getElementById('manual-cat-descripcion')?.value.trim() || '';
+  const btn = document.getElementById('btn-submit-catalogo-manual');
+
+  if (nivel === 'subcategoria' && !codigo_general) {
+    mostrarError('Campo obligatorio', 'Seleccione una Categoría General existente.');
+    return;
+  }
+  if (descripcion.length < 2) {
+    mostrarError('Campo obligatorio', 'Ingrese un nombre o descripción válida.');
+    return;
+  }
+
+  const textoOriginal = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Guardando...';
+  }
+
+  try {
+    const res = await apiFetch('/api/catalogo/manual', {
+      method: 'POST',
+      body: JSON.stringify({ nivel, codigo_general, codigo_subcategoria, codigo, descripcion })
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      mostrarError('No se pudo guardar', data.mensaje || data.error || 'Error al registrar en el catálogo.');
+      return;
+    }
+
+    cerrarModalCatalogoManual();
+    await cargarCatalogoClasificacion();
+    await cargarResumenCatalogoConfig();
+    mostrarExito('Agregado al Catálogo', data.mensaje || 'Clasificación guardada y disponible de inmediato.');
+  } catch (err) {
+    console.error('[CATALOGO MANUAL]', err);
+    mostrarError('Error de conexión', 'No se pudo guardar la clasificación.');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = textoOriginal;
+    }
+  }
 }
 
 /**

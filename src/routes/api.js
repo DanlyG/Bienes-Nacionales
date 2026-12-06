@@ -180,8 +180,11 @@ router.get('/auditoria/sistema', verificarAutenticacion, autorizarRoles('root'),
 router.get('/auditoria/sesiones', verificarAutenticacion, autorizarRoles('root'), authController.listarSesionesActividad);
 
 // ==============================================================================
-// 7. CATÁLOGO DE CLASIFICACIÓN
+// 7. CATÁLOGO DE CLASIFICACIÓN (LECTURA + GESTIÓN DINÁMICA PDF/MANUAL)
 // ==============================================================================
 router.get('/catalogo/sudebip', verificarAutenticacion, sudebipController.listarCatalogo);
+router.get('/catalogo/resumen', verificarAutenticacion, autorizarRoles('administrador', 'root'), sudebipController.obtenerResumenCatalogo);
+router.post('/catalogo/importar-pdf', verificarAutenticacion, autorizarRoles('administrador', 'root'), uploadSeguro('archivo'), sudebipController.importarCatalogoPdf);
+router.post('/catalogo/manual', verificarAutenticacion, autorizarRoles('administrador', 'root'), sudebipController.agregarManualCatalogo);
 
 module.exports = router;

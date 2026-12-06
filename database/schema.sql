@@ -32,6 +32,16 @@ CREATE TABLE IF NOT EXISTS catalogo_sudebip (
   codigo_padre TEXT                           -- Relación jerárquica con categoría padre
 );
 
+-- 2.1 TABLA: catalogo_metadata
+-- Registra la última carga del catálogo desde PDF (nombre, modo y fecha)
+CREATE TABLE IF NOT EXISTS catalogo_metadata (
+  id SERIAL PRIMARY KEY,
+  nombre_archivo TEXT,
+  modo_importacion TEXT,
+  total_registros INTEGER DEFAULT 0,
+  actualizado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 -- 3. TABLA: areas (Unidades de Trabajo dinámicas)
 -- Almacena las áreas institucionales registradas con soporte para "+ Añadir nueva".
 CREATE TABLE IF NOT EXISTS areas (
