@@ -276,6 +276,10 @@ async function apiFetch(url, options = {}) {
   options.credentials = 'include';
   options.headers = options.headers || {};
 
+  if (typeof options.body === 'string' && !options.headers['Content-Type'] && !options.headers['content-type']) {
+    options.headers['Content-Type'] = 'application/json';
+  }
+
   if (state.token && !options.headers['Authorization']) {
     options.headers['Authorization'] = `Bearer ${state.token}`;
   }
@@ -3588,6 +3592,7 @@ async function eliminarQrConDobleConfirmacion(codigos) {
   try {
     const res = await apiFetch('/api/qr/eliminar', {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ codigos })
     });
     const data = await res.json();
