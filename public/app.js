@@ -1848,7 +1848,20 @@ async function cargarListaBienes() {
 
       let badgeAlerta = '';
       if (b.inconsistencias && b.inconsistencias !== '' && b.inconsistencias !== '[]') {
-        badgeAlerta = `<span class="text-amber-500 ml-1.5" title="Inconsistencia detectada en carga Excel"><i class="fa-solid fa-triangle-exclamation"></i></span>`;
+        let detalleAlerta = 'Inconsistencia detectada en carga Excel';
+        try {
+          const parsed = JSON.parse(b.inconsistencias);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            detalleAlerta = parsed.map(item => `• ${item}`).join('\n');
+          } else if (typeof parsed === 'string' && parsed.trim()) {
+            detalleAlerta = parsed.trim();
+          }
+        } catch {
+          if (typeof b.inconsistencias === 'string' && b.inconsistencias.trim()) {
+            detalleAlerta = b.inconsistencias.trim();
+          }
+        }
+        badgeAlerta = `<button type="button" onclick="verFichaBien(${b.id})" class="text-amber-500 hover:text-amber-600 ml-1.5 cursor-pointer align-middle" title="${escapeHtml(detalleAlerta)}" aria-label="${escapeHtml(detalleAlerta)}"><i class="fa-solid fa-triangle-exclamation"></i></button>`;
       }
 
       const badgePeriferico = b.es_periferico
