@@ -1719,10 +1719,11 @@ async function obtenerMaestroPlantilla(req, res) {
 
     // Áreas de la base de datos disponibles para ordenar
     const areasDb = await db.query(
-      `SELECT DISTINCT TRIM(unidad_trabajo) as nombre
+      `SELECT TRIM(unidad_trabajo) AS nombre
        FROM bienes
        WHERE unidad_trabajo IS NOT NULL AND TRIM(unidad_trabajo) != ''
-       ORDER BY (SELECT MIN(b2.id) FROM bienes b2 WHERE UPPER(TRIM(b2.unidad_trabajo)) = UPPER(TRIM(bienes.unidad_trabajo))) ASC`
+       GROUP BY TRIM(unidad_trabajo)
+       ORDER BY MIN(id) ASC`
     );
     const nombresAreas = areasDb.map(a => a.nombre);
 

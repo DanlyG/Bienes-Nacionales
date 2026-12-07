@@ -3165,6 +3165,10 @@ function confirmarNumeroOcr() {
   } else if (state.ocrContexto === 'traslado') {
     navegarA('traslado');
     agregarBienALote(codigo);
+  } else if (state.ocrContexto === 'asociar_nuevo') {
+    const inputTarget = document.getElementById('nuevo-asociar-target-bien');
+    if (inputTarget) inputTarget.value = codigo;
+    ejecutarAsociacionPerifericoInline();
   } else {
     procesarCodigoEscaneado(codigo);
   }

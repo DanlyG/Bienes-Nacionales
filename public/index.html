@@ -1801,9 +1801,15 @@
               Ingrese el <strong>Número de Bien Público</strong> del equipo principal (ej: el CPU de un mouse o teclado) para autorrellenar sus datos:
             </p>
             <div class="flex flex-col sm:flex-row gap-2">
-              <input type="text" id="nuevo-asociar-target-bien" placeholder="Ej: BN-2024-00101"
-                onkeydown="if(event.key==='Enter'){event.preventDefault(); ejecutarAsociacionPerifericoInline();}"
-                class="flex-1 px-3.5 py-2 bg-white border border-purple-200 rounded-xl text-xs uppercase font-bold focus:ring-2 focus:ring-purple-500 focus:outline-none">
+              <div class="flex flex-1 gap-1.5">
+                <input type="text" id="nuevo-asociar-target-bien" placeholder="Ej: BN-2024-00101"
+                  onkeydown="if(event.key==='Enter'){event.preventDefault(); ejecutarAsociacionPerifericoInline();}"
+                  class="flex-1 min-w-0 px-3.5 py-2 bg-white border border-purple-200 rounded-xl text-xs uppercase font-bold focus:ring-2 focus:ring-purple-500 focus:outline-none">
+                <button type="button" onclick="iniciarOcrParaContexto('asociar_nuevo')" title="Escanear código con cámara"
+                  class="py-2 px-3 bg-white hover:bg-purple-100 border border-purple-200 text-purple-700 text-xs font-bold rounded-xl shadow-xs transition flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-camera text-sm"></i>
+                </button>
+              </div>
               <button type="button" onclick="ejecutarAsociacionPerifericoInline()" class="py-2 px-4 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded-xl shadow-xs transition whitespace-nowrap flex items-center justify-center gap-1.5">
                 <i class="fa-solid fa-link"></i> Vincular y Rellenar
               </button>
@@ -1996,17 +2002,17 @@
 
               <!-- Resumen del estado actual del catálogo -->
               <div class="mt-2.5 grid grid-cols-3 gap-1.5 text-center">
-                <div class="bg-white rounded-xl border border-slate-200 py-1.5 px-2">
-                  <span id="cat-stat-generales" class="block text-sm font-black text-slate-800">-</span>
-                  <span class="block text-[9px] font-bold uppercase text-slate-400">Generales</span>
+                <div class="bg-white rounded-xl border border-slate-200 py-1.5 px-1 min-w-0 overflow-hidden">
+                  <span id="cat-stat-generales" class="block text-sm font-black text-slate-800 leading-tight">-</span>
+                  <span class="block text-[8px] sm:text-[9px] font-bold uppercase text-slate-400 truncate tracking-tight">Generales</span>
                 </div>
-                <div class="bg-white rounded-xl border border-slate-200 py-1.5 px-2">
-                  <span id="cat-stat-subcategorias" class="block text-sm font-black text-blue-700">-</span>
-                  <span class="block text-[9px] font-bold uppercase text-slate-400">Subcategorías</span>
+                <div class="bg-white rounded-xl border border-slate-200 py-1.5 px-1 min-w-0 overflow-hidden">
+                  <span id="cat-stat-subcategorias" class="block text-sm font-black text-blue-700 leading-tight">-</span>
+                  <span class="block text-[8px] sm:text-[9px] font-bold uppercase text-slate-400 truncate tracking-tight">Subcategorías</span>
                 </div>
-                <div class="bg-white rounded-xl border border-slate-200 py-1.5 px-2">
-                  <span id="cat-stat-especificas" class="block text-sm font-black text-emerald-700">-</span>
-                  <span class="block text-[9px] font-bold uppercase text-slate-400">Específicas</span>
+                <div class="bg-white rounded-xl border border-slate-200 py-1.5 px-1 min-w-0 overflow-hidden">
+                  <span id="cat-stat-especificas" class="block text-sm font-black text-emerald-700 leading-tight">-</span>
+                  <span class="block text-[8px] sm:text-[9px] font-bold uppercase text-slate-400 truncate tracking-tight">Específicas</span>
                 </div>
               </div>
               <p id="cat-stat-ultima-carga" class="text-[10px] text-slate-400 mt-1.5 truncate">Última carga: Cargando...</p>

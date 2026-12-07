@@ -125,13 +125,13 @@ async function listarResponsables(req, res) {
   try {
     await asegurarTablaResponsables();
     const rows = await db.query(`
-      SELECT DISTINCT nombre AS responsable_uso FROM (
+      SELECT DISTINCT sub.nombre AS responsable_uso FROM (
         SELECT nombre FROM responsables WHERE nombre IS NOT NULL AND TRIM(nombre) != ''
         UNION
         SELECT responsable_uso AS nombre FROM bienes
         WHERE estado != 'DESINCORPORADO' AND responsable_uso IS NOT NULL AND TRIM(responsable_uso) != ''
-      )
-      ORDER BY nombre ASC
+      ) AS sub
+      ORDER BY sub.nombre ASC
     `);
     const responsables = rows.map(r => r.responsable_uso);
     return res.json(responsables);
