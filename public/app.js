@@ -988,7 +988,7 @@ async function asociarBienPrincipalPorCodigo(codigo, contexto) {
     if (contexto === 'nuevo') {
       document.getElementById('nuevo-bien-publico').value = principal.bien_publico;
       document.getElementById('nuevo-unidad-trabajo').value = principal.unidad_trabajo;
-      document.getElementById('nuevo-responsable').value = principal.responsable_uso || '';
+      poblarSelectResponsables('nuevo-responsable', 'nuevo', principal.responsable_uso || '');
       document.getElementById('nuevo-es-periferico').checked = true;
 
       if (principal.clasificacion_sudebip) {
@@ -2380,25 +2380,76 @@ function precargarClasificacionEdit(codigoSubcategoria) {
   }
 }
 
-/** Carga los responsables existentes en el datalist de sugerencias */
+/** Carga los responsables existentes y puebla el selector del formulario Nuevo Bien */
 async function cargarResponsablesEnDatalist() {
   try {
     const res = await apiFetch('/api/bienes/responsables');
     if (!res.ok) return;
     const lista = await res.json();
-    const datalist = document.getElementById('lista-responsables-sugeridos');
-    if (!datalist) return;
-    datalist.innerHTML = '';
-    lista.forEach(r => {
-      if (r && r.trim()) {
-        const opt = document.createElement('option');
-        opt.value = r;
-        datalist.appendChild(opt);
-      }
-    });
+    state.responsablesRegistrados = Array.isArray(lista) ? lista.filter(r => r && r.trim()) : [];
+    poblarSelectResponsables('nuevo-responsable', 'nuevo');
   } catch (e) {
     console.warn('No se pudieron cargar responsables para sugerencias:', e);
   }
+}
+
+/**
+ * Puebla un <select> de responsables (Nuevo o Editar) con el catálogo y la opción "+ Añadir nuevo responsable..."
+ */
+function poblarSelectResponsables(selectId, prefix, valorSeleccionado = '') {
+  const select = document.getElementById(selectId);
+  const nuevoBox = document.getElementById(`${prefix}-responsable-nuevo-box`);
+  const nuevoInput = document.getElementById(`${prefix}-responsable-nuevo-input`);
+  if (nuevoBox) nuevoBox.classList.add('hidden');
+  if (nuevoInput) nuevoInput.value = '';
+  if (!select) return;
+
+  const lista = Array.isArray(state.responsablesRegistrados) ? [...state.responsablesRegistrados] : [];
+  if (valorSeleccionado && !lista.includes(valorSeleccionado)) {
+    lista.push(valorSeleccionado);
+    lista.sort((a, b) => a.localeCompare(b));
+  }
+
+  select.innerHTML = '<option value="">-- Seleccionar Responsable --</option>';
+  lista.forEach(resp => {
+    const opt = document.createElement('option');
+    opt.value = resp;
+    opt.textContent = resp;
+    select.appendChild(opt);
+  });
+
+  const optNuevo = document.createElement('option');
+  optNuevo.value = '__NUEVO__';
+  optNuevo.textContent = '+ Añadir nuevo responsable...';
+  select.appendChild(optNuevo);
+
+  select.value = valorSeleccionado || '';
+}
+
+function manejarCambioResponsableSelect(selectEl, prefix) {
+  const nuevoBox = document.getElementById(`${prefix}-responsable-nuevo-box`);
+  const nuevoInput = document.getElementById(`${prefix}-responsable-nuevo-input`);
+  if (!selectEl || !nuevoBox) return;
+
+  if (selectEl.value === '__NUEVO__') {
+    nuevoBox.classList.remove('hidden');
+    if (nuevoInput) {
+      nuevoInput.value = '';
+      nuevoInput.focus();
+    }
+  } else {
+    nuevoBox.classList.add('hidden');
+    if (nuevoInput) nuevoInput.value = '';
+  }
+}
+
+function cancelarNuevoResponsableSelect(prefix) {
+  const select = document.getElementById(`${prefix}-responsable`);
+  const nuevoBox = document.getElementById(`${prefix}-responsable-nuevo-box`);
+  const nuevoInput = document.getElementById(`${prefix}-responsable-nuevo-input`);
+  if (nuevoBox) nuevoBox.classList.add('hidden');
+  if (nuevoInput) nuevoInput.value = '';
+  if (select) select.value = '';
 }
 
 /**
@@ -2665,6 +2716,11 @@ function abrirModalNuevoBien() {
   const panelPerif = document.getElementById('panel-asociar-periferico-nuevo');
   if (panelPerif) panelPerif.classList.add('hidden');
   poblarSelectsAreas();
+  if (!Array.isArray(state.responsablesRegistrados) || state.responsablesRegistrados.length === 0) {
+    cargarResponsablesEnDatalist();
+  } else {
+    poblarSelectResponsables('nuevo-responsable', 'nuevo');
+  }
   document.getElementById('modal-nuevo-bien').classList.remove('hidden');
 }
 
@@ -2687,7 +2743,14 @@ async function guardarNuevoBien(e) {
     costo: parseFloat(document.getElementById('nuevo-costo').value) || 0.0,
     estado: document.getElementById('nuevo-estado').value,
     unidad_trabajo: document.getElementById('nuevo-unidad-trabajo').value.trim() || 'DEPOSITO',
-    responsable_uso: document.getElementById('nuevo-responsable').value.trim(),
+    responsable_uso: (() => {
+      const selResp = document.getElementById('nuevo-responsable');
+      if (selResp && selResp.value === '__NUEVO__') {
+        const inp = document.getElementById('nuevo-responsable-nuevo-input');
+        return inp ? inp.value.trim() : '';
+      }
+      return selResp ? selResp.value.trim() : '';
+    })(),
     es_periferico: document.getElementById('nuevo-es-periferico').checked ? 1 : 0
   };
 
