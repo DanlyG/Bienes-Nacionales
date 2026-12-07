@@ -66,6 +66,7 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Servir la carpeta pública (Frontend PWA estático) con prevención de caché en archivos clave
 app.use(express.static(path.join(__dirname, 'public'), {
+  dotfiles: 'allow',
   setHeaders: (res, filePath) => {
     // Evitar que el navegador sirva versiones viejas en desarrollo / actualizaciones
     if (filePath.endsWith('.html') || filePath.endsWith('.js') || filePath.endsWith('.css') || filePath.endsWith('manifest.webmanifest')) {
