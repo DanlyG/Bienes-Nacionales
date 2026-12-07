@@ -1156,6 +1156,7 @@ async function cargarResponsablesEnFiltro() {
     if (!res.ok) return;
     const responsables = await res.json();
     state.responsablesRegistrados = responsables;
+    poblarSelectResponsables('nuevo-responsable', 'nuevo');
 
     if (select) {
       const valorPrevio = select.value;
@@ -2711,17 +2712,16 @@ async function guardarEdicionConsciente(e) {
 // ==============================================================================
 // 12. ALTA DE NUEVO BIEN
 // ==============================================================================
-function abrirModalNuevoBien() {
+async function abrirModalNuevoBien() {
   document.getElementById('form-nuevo-bien').reset();
   const panelPerif = document.getElementById('panel-asociar-periferico-nuevo');
   if (panelPerif) panelPerif.classList.add('hidden');
   poblarSelectsAreas();
-  if (!Array.isArray(state.responsablesRegistrados) || state.responsablesRegistrados.length === 0) {
-    cargarResponsablesEnDatalist();
-  } else {
-    poblarSelectResponsables('nuevo-responsable', 'nuevo');
-  }
+  poblarSelectResponsables('nuevo-responsable', 'nuevo');
   document.getElementById('modal-nuevo-bien').classList.remove('hidden');
+  if (!Array.isArray(state.responsablesRegistrados) || state.responsablesRegistrados.length === 0) {
+    await cargarResponsablesEnDatalist();
+  }
 }
 
 function cerrarModalNuevoBien() {
